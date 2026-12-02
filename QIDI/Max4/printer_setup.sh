@@ -20,21 +20,36 @@ die() { echo "   ERROR: $*"; exit 1; }
 [ -d "$EXTRAS" ] || die "no $EXTRAS - is this a Klipper host?"
 [ -w "$EXTRAS" ] || die "$EXTRAS is not writable"
 [ -f "$CFG" ]    || die "no $CFG"
-echo "   ok - klippy/extras is writable, printer.cfg found"
+
+# Valve Oil installs its own Klipper beside QIDI's (~/vo-klipper) and runs it
+# by default, falling back to QIDI's whenever its own can't start. Klipper
+# loads extras only from its own klippy/extras, so the modules go into every
+# tree that exists - whichever Klipper starts finds them. printer.cfg is
+# shared by both, so the sections are added once.
+TREES="$EXTRAS"
+VO_EXTRAS="${EXTRAS%/klipper/klippy/extras}/vo-klipper/klippy/extras"
+if [ "$VO_EXTRAS" != "$EXTRAS" ] && [ -d "$VO_EXTRAS" ]; then
+  [ -w "$VO_EXTRAS" ] || die "$VO_EXTRAS is not writable"
+  TREES="$TREES $VO_EXTRAS"
+fi
+echo "   ok - printer.cfg found; installing into:"
+for t in $TREES; do echo "      $t"; done
 echo
 
 # -- what is already here ---------------------------------------------------
 # Ours, by our own copyright line. Anything else named qidi_*.py belongs to
 # somebody else and is never touched.
 OURS=""; FOREIGN=""
-for f in "$EXTRAS"/qidi_*.py; do
-  [ -e "$f" ] || continue
-  b="$(basename "$f")"
-  if grep -q "$OWNER_MARKER" "$f" 2>/dev/null; then
-    OURS="$OURS $b"
-  else
-    FOREIGN="$FOREIGN $b"
-  fi
+for t in $TREES; do
+  for f in "$t"/qidi_*.py; do
+    [ -e "$f" ] || continue
+    b="$(basename "$f")"
+    if grep -q "$OWNER_MARKER" "$f" 2>/dev/null; then
+      case " $OURS " in *" $b "*) ;; *) OURS="$OURS $b" ;; esac
+    else
+      case " $FOREIGN " in *" $b "*) ;; *) FOREIGN="$FOREIGN $b" ;; esac
+    fi
+  done
 done
 
 STALE=""
@@ -72,8 +87,10 @@ fi
 cp "$CFG" "${CFG}.bak-${STAMP}"
 echo "-> printer.cfg backed up to printer.cfg.bak-${STAMP}"
 
-printf '%s' "$PAYLOAD" | base64 -d | tar xzf - -C "$EXTRAS"
-echo "-> modules copied"
+for t in $TREES; do
+  printf '%s' "$PAYLOAD" | base64 -d | tar xzf - -C "$t"
+  echo "-> modules copied to $t"
+done
 
 # Insert any missing section ABOVE the SAVE_CONFIG marker. Klipper rewrites
 # everything below that line, so a section placed after it is silently eaten on
@@ -105,7 +122,7 @@ if [ "$CLEAN" = 1 ]; then
       # The file and its config section must go together. A section naming a
       # module that no longer exists is a config error and Klipper will not
       # start.
-      rm -f "$EXTRAS/$b"
+      for t in $TREES; do rm -f "$t/$b"; done
       sed -i "/^\[$s\]$/d" "$CFG"
       echo "   removed $b and any [$s] section"
     done

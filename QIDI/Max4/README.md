@@ -47,6 +47,14 @@ It will:
 It does **not** need administrator rights and does not ask for them — it writes
 only to the printer, over SSH.
 
+**Running [Valve Oil](https://github.com/thelegendtubaguy/Valve-Oil)?** It
+installs its own Klipper beside QIDI's, and falls back to QIDI's if its own
+can't start. The installer puts the modules into both (`~/klipper` and
+`~/vo-klipper`). `QIDI_UPDATE` updates only the Klipper that is running. So
+after installing or updating Valve Oil, run the installer again. On Valve Oil
+this release also adds soft X/Y homing and re-home slip recovery; see
+[Soft X/Y homing](#soft-xy-homing-and-slip-recovery-valve-oil-only) below.
+
 To rebuild it from source: `.\build_exe.ps1`.
 
 ### macOS, Linux, or from a terminal
@@ -385,3 +393,84 @@ differ by **at least 500 gf**. If they don't, stop - see "First run" above.
 calibrated for your machine (see "Calibrating counts per gram" above), that
 `LAYER`/`WIDTH`/`NOZZLE` match what you actually slice with, and that the
 calibration temperature matches the filament.
+
+---
+
+## Soft X/Y homing and slip recovery (Valve Oil only)
+
+`qidi_home.py`, section `[qidi_home]`, installed with everything else. **It
+only does anything on a Max 4 running
+[Valve Oil](https://github.com/thelegendtubaguy/Valve-Oil)** with QIDI's closed-loop X/Y
+servos. Without Valve Oil's homing it hooks nothing, and homing is exactly as
+before. It is **on by default** wherever Valve Oil is found.
+
+### What it changes
+
+**Every `G28` that homes X or Y.** Valve Oil's own find runs as before (two
+fast stall-detected touches). Then each axis is tapped **three more times at
+2 mm/s**, and the home is set from those taps:
+
+- **Contact is sensed by position error.** The servos' stall signal never
+  fires at slow speed, so each tap reads both drivers' position error over the
+  servo bus and stops itself once the push builds. The push it stops at is
+  about a third of the drivers' torque.
+- **The ends of the axes are springs, not hard stops.** The error rises over
+  more than a millimetre. The home is where the two drivers' combined push
+  reaches a set level, fitted from the reads, like a probe triggering at a set
+  force.
+- **Y is tapped again after X.** Valve Oil's X touch knocks the Y driver one
+  step cycle on this machine, and Y's end moves slightly with X. So Y is
+  always re-tapped with X in the same place.
+
+| | one home, 1 sigma |
+|---|---|
+| Valve Oil's own homing | ~150 um |
+| with the taps | 4-22 um (X), 8-15 um (Y) |
+
+It adds about 30-40 s to every X/Y home.
+
+**Slip recovery.** With Valve Oil's step-loss monitor and recovery on, a slip
+mid-print normally corrects the position in place by the counted step cycles.
+`qidi_home` replaces that with a re-home:
+
+1. retract
+2. lower the bed 2 mm
+3. home X/Y with the taps
+4. move to the chute
+5. reheat to the print temperature
+6. prime and wipe
+7. return to the print and carry on
+
+Because it homes exactly the way the print started, the recovered origin
+matches the one the print began on, to within a few hundredths of a mm. Up to
+3 recoveries per print; after that, or if anything fails, Valve Oil's monitor
+pauses the print as normal.
+
+### Turning it on, checking it, turning it off
+
+Valve Oil's monitor and recovery must be on for slip recovery:
+
+```gcode
+SAVE_VARIABLE VARIABLE=vo_step_loss_monitor VALUE=1
+SAVE_VARIABLE VARIABLE=vo_step_loss_recovery VALUE=1
+```
+
+| Command | What |
+|---|---|
+| `QIDI_HOME_ENABLE` | says whether the taps are on and hooked |
+| `QIDI_HOME_ENABLE VALUE=0` / `VALUE=1` | taps off / on (saved). Off also hands slip handling back to Valve Oil's monitor, which then pauses |
+| `QIDI_HOME_PROBE AXIS=X` (or `Y`) | one tap with its numbers: contact, slopes, noise. A trace is saved to `~/printer_data/qidi_pa/home/` |
+| `QIDI_HOME_TEST MODE=TAPS COUNT=5` | repeatability: runs the tap sets 5 times with no `G28` between |
+| `QIDI_SLIP_RECOVER TEST=1` | runs the recovery now, idle (cold: no extrusion) |
+
+**The first time, watch it with the bed clear.** Run `G28`, then
+`QIDI_HOME_TEST MODE=TAPS COUNT=5`. The thresholds were measured on one
+Max 4. If a home fails with a `qidi_home:` error, paste it into an issue, and
+use `QIDI_HOME_ENABLE VALUE=0` to print meanwhile.
+
+**The origin moves once**, by up to about 1.5 mm on X. The taps set the home
+where the frame actually is, not where Valve Oil's fast touch happened to
+stop. Check that the purge chute and wiper still line up after the first
+home.
+
+Design notes and every measurement behind it: [HOMING_DESIGN.md](HOMING_DESIGN.md).

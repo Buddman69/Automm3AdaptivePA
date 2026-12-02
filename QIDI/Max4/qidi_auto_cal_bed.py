@@ -169,11 +169,21 @@ SUPPORT_LINES = [
 ]
 
 
+# The chute move comes from Valve Oil (the TLTG macro pack until 2026-11),
+# which renamed most of its macros OPTIMIZED_* -> VO_* in 26.11.22. This one
+# kept its name so far; the VO_ spelling is listed so the next rename doesn't
+# break the run. Klipper answers an unknown command with a console line and
+# carries on, so a missing chute macro would leave the nozzle extruding
+# wherever it was: _resolve_trash() checks before anything heats.
+TRASH_MACROS = ('OPTIMIZED_MOVE_TO_TRASH', 'VO_MOVE_TO_TRASH')
+
+
 class QidiAutoCalBed:
     def __init__(self, config):
         self.printer = config.get_printer()
         self.reactor = self.printer.get_reactor()
         self.gcode = self.printer.lookup_object('gcode')
+        self.trash_macro = TRASH_MACROS[0]
         out_dir = config.get('out_dir', '~/printer_data/qidi_pa')
         self.out_dir = os.path.expanduser(out_dir)
         self.report_path = os.path.join(self.out_dir, 'auto_cal_bed.json')
@@ -258,7 +268,21 @@ class QidiAutoCalBed:
     def cmd_PREPARE(self, gcmd):
         return self._guard(gcmd, self._run_PREPARE, "bed_prepare")
 
+    def _resolve_trash(self, gcmd):
+        """Pick the chute macro this printer has, before anything heats."""
+        handlers = getattr(self.gcode, 'ready_gcode_handlers', None)
+        if handlers is None:
+            return      # a dispatcher without the table can't be checked
+        for name in TRASH_MACROS:
+            if name in handlers:
+                self.trash_macro = name
+                return
+        raise gcmd.error("bed_prepare: none of %s exists - Valve Oil may have "
+                         "renamed its chute macro. Nothing was heated."
+                         % (', '.join(TRASH_MACROS),))
+
     def _run_PREPARE(self, gcmd):
+        self._resolve_trash(gcmd)
         bed_z = gcmd.get_float('BED_Z', self.bed_down_z, above=0., below=1000.)
         feed = gcmd.get_float('BED_FEED', self.bed_down_feed, above=0.)
 
@@ -276,7 +300,7 @@ class QidiAutoCalBed:
 
         gcmd.respond_info("bed_prepare: moving to the purge chute (toolhead "
                           "clear before the bed moves)")
-        self._script("OPTIMIZED_MOVE_TO_TRASH")
+        self._script(self.trash_macro)
         toolhead.wait_moves()
 
         gcmd.respond_info("bed_prepare: lowering the bed to Z%.0f at F%.0f"

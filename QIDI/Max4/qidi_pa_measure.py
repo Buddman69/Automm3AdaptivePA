@@ -322,11 +322,21 @@ def grade(score):
 
 # --------------------------------------------------------------------------
 
+# The chute move comes from Valve Oil (the TLTG macro pack until 2026-11),
+# which renamed most of its macros OPTIMIZED_* -> VO_* in 26.11.22. This one
+# kept its name so far; the VO_ spelling is listed so the next rename doesn't
+# break the run. Klipper answers an unknown command with a console line and
+# carries on, so a missing chute macro would leave the nozzle extruding
+# wherever it was: _resolve_trash() checks before anything heats.
+TRASH_MACROS = ('OPTIMIZED_MOVE_TO_TRASH', 'VO_MOVE_TO_TRASH')
+
+
 class QidiPAMeasure:
     def __init__(self, config):
         self.printer = config.get_printer()
         self.reactor = self.printer.get_reactor()
         self.gcode = self.printer.lookup_object('gcode')
+        self.trash_macro = TRASH_MACROS[0]
         self.root_name = config.get('root', 'probe_air')
         self.sensor_attr = config.get('sensor_attr', 'sensor_helper')
         # MUST be configurable, and must match [qidi_flow_ramp]'s value. This
@@ -594,7 +604,21 @@ class QidiPAMeasure:
                 p['a_e_mm_s2'] = p['accel_xy'] * r if r else 300.0
         return pts, geom, leg_s, cycles, blocks, amp
 
+    def _resolve_trash(self, gcmd):
+        """Pick the chute macro this printer has, before anything heats."""
+        handlers = getattr(self.gcode, 'ready_gcode_handlers', None)
+        if handlers is None:
+            return      # a dispatcher without the table can't be checked
+        for name in TRASH_MACROS:
+            if name in handlers:
+                self.trash_macro = name
+                return
+        raise gcmd.error("pa: none of %s exists - Valve Oil may have "
+                         "renamed its chute macro. Nothing was heated."
+                         % (', '.join(TRASH_MACROS),))
+
     def _run(self, gcmd):
+        self._resolve_trash(gcmd)
         pts, geom, leg_s, cycles, blocks, amp = self._plan(gcmd)
         dry = gcmd.get_int('DRY', 0)
 
@@ -697,7 +721,7 @@ class QidiPAMeasure:
             self._script("M106 P%d S%d" % (FILTER_M106_P, FILTER_SPEED))
             started = True
             gcmd.respond_info("pa: moving to the purge chute")
-            self._script("OPTIMIZED_MOVE_TO_TRASH")
+            self._script(self.trash_macro)
             toolhead.wait_moves()
             limits = self._motion_limits(toolhead)
             for p in pts:

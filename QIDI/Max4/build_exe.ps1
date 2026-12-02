@@ -40,6 +40,8 @@ $Modules = @(
     # change what the chute routine does. See CHANGELOG/.
     "qidi_flow_bed_search.py", "qidi_pa_bed_measure.py",
     "qidi_auto_cal_bed.py", "qidi_cal_wizard_bed.py",
+    # Soft X/Y homing taps and re-home slip recovery (Valve Oil only).
+    "qidi_home.py",
     "qidi_cs_locate.py", "qidi_cs_read.py", "qidi_cs_proto.py",
     "qidi_cs_timing.py", "qidi_cs_clock.py", "qidi_cs_validate.py",
     "qidi_cs_bulk.py", "qidi_cs_batch.py",

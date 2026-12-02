@@ -254,11 +254,21 @@ def _loglog_fit(qs, fs):
             'points': len(pts)}
 
 
+# The chute move comes from Valve Oil (the TLTG macro pack until 2026-11),
+# which renamed most of its macros OPTIMIZED_* -> VO_* in 26.11.22. This one
+# kept its name so far; the VO_ spelling is listed so the next rename doesn't
+# break the run. Klipper answers an unknown command with a console line and
+# carries on, so a missing chute macro would leave the nozzle extruding
+# wherever it was: _resolve_trash() checks before anything heats.
+TRASH_MACROS = ('OPTIMIZED_MOVE_TO_TRASH', 'VO_MOVE_TO_TRASH')
+
+
 class QidiFlowRamp:
     def __init__(self, config):
         self.printer = config.get_printer()
         self.reactor = self.printer.get_reactor()
         self.gcode = self.printer.lookup_object('gcode')
+        self.trash_macro = TRASH_MACROS[0]
         self.root_name = config.get('root', 'probe_air')
         self.sensor_attr = config.get('sensor_attr', 'sensor_helper')
         self.counts_per_gf = config.getfloat('counts_per_gf', COUNTS_PER_GF,
@@ -378,7 +388,21 @@ class QidiFlowRamp:
     def cmd_RAMP(self, gcmd):
         return self._guard(gcmd, self._run_RAMP)
 
+    def _resolve_trash(self, gcmd):
+        """Pick the chute macro this printer has, before anything heats."""
+        handlers = getattr(self.gcode, 'ready_gcode_handlers', None)
+        if handlers is None:
+            return      # a dispatcher without the table can't be checked
+        for name in TRASH_MACROS:
+            if name in handlers:
+                self.trash_macro = name
+                return
+        raise gcmd.error("flow_ramp: none of %s exists - Valve Oil may have "
+                         "renamed its chute macro. Nothing was heated."
+                         % (', '.join(TRASH_MACROS),))
+
     def _run_RAMP(self, gcmd):
+        self._resolve_trash(gcmd)
         read = self._sensor(gcmd)
         steps = gcmd.get_int('STEPS', 8, minval=3, maxval=24)
         qmin = gcmd.get_float('QMIN', 2.0, above=0.)
@@ -496,7 +520,7 @@ class QidiFlowRamp:
             if filt:
                 self._filter(gcmd, True)
             gcmd.respond_info("flow_ramp: moving to the purge chute")
-            self.gcode.run_script_from_command("OPTIMIZED_MOVE_TO_TRASH")
+            self.gcode.run_script_from_command(self.trash_macro)
             toolhead.wait_moves()
 
             self._wait_temp_stable(gcmd, temp, tol=1.0, window=5.0, timeout=420.)
@@ -677,6 +701,7 @@ class QidiFlowRamp:
         return self._guard(gcmd, self._run_WIPE)
 
     def _run_WIPE(self, gcmd):
+        self._resolve_trash(gcmd)
         toolhead = self.printer.lookup_object('toolhead')
         if 'xyz' not in (toolhead.get_status(self.reactor.monotonic())
                          .get('homed_axes', '')):
@@ -688,7 +713,7 @@ class QidiFlowRamp:
                              maxval=20)
         move = gcmd.get_int('MOVE', 1, minval=0, maxval=1)
         if move:
-            self.gcode.run_script_from_command("OPTIMIZED_MOVE_TO_TRASH")
+            self.gcode.run_script_from_command(self.trash_macro)
             toolhead.wait_moves()
         self._wipe(gcmd, toolhead, lo, hi, passes, short)
 
@@ -989,6 +1014,7 @@ class QidiFlowRamp:
         return self._guard(gcmd, self._run_SEARCH)
 
     def _run_SEARCH(self, gcmd):
+        self._resolve_trash(gcmd)
         read = self._sensor(gcmd)
         temp = gcmd.get_float('TEMP', 275., minval=170., maxval=300.)
         start = gcmd.get_float('START', SEARCH_START, above=0.)
@@ -1048,7 +1074,7 @@ class QidiFlowRamp:
             if filt:
                 self._filter(gcmd, True)
             gcmd.respond_info("flow_ramp: moving to the purge chute")
-            self.gcode.run_script_from_command("OPTIMIZED_MOVE_TO_TRASH")
+            self.gcode.run_script_from_command(self.trash_macro)
             toolhead.wait_moves()
             self._wait_temp_stable(gcmd, temp, tol=1.0, window=5.0, timeout=420.)
             tare = _mean(self._sample(read, 60, 1.0 / hz, gcmd))

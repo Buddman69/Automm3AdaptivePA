@@ -24,3 +24,7 @@ existing one, and anything a later port to another model needs to know.
   the fix above added a section for `qidi_installer.py` too (not a Klipper
   extra), and Klipper refused to start. Fixed by only adding a section for
   files that actually define `load_config`.
+- [2026-12-02 — Valve Oil support, soft X/Y homing, re-home slip recovery](2026-12-02-valve-oil-homing.md) —
+  chute macro resolved by role before heating; modules installed into both
+  Klipper trees; `qidi_home.py` taps X/Y at 2 mm/s on every `G28` and
+  replaces Valve Oil's in-place slip correction with a re-home. Valve Oil only.
