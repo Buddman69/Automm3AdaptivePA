@@ -86,10 +86,11 @@ NOZZLE_GEOM = {
 TEMP_STEPS = (20, 5, 1)
 DEFAULT_TEMP = 275.0
 
-# qidi_auto_cal takes TEMP with above=150 and below=350, both EXCLUSIVE. The
-# wizard must never hand it a value it will reject, so clamp inside those.
+# qidi_auto_cal takes TEMP above=150 (exclusive) up to 370 (inclusive) -
+# the Max 4's extruder max_temp is 375. The wizard must never hand it a value
+# it will reject, so clamp inside those.
 TEMP_MIN = 155.0
-TEMP_MAX = 345.0
+TEMP_MAX = 370.0
 
 # Precision comes from transition count and averages down cleanly: at 3 blocks
 # two runs were 21% apart, at 12 the run-to-run sd matched the within-run

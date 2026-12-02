@@ -751,7 +751,7 @@ class QidiPABedMeasure:
         #
         # Checking a temperature at the start says nothing about what it will be
         # a minute later. Setting it is what makes the stage correct on its own.
-        target = gcmd.get_float('TEMP', None, above=150., below=350.)
+        target = gcmd.get_float('TEMP', None, above=150., maxval=370.)
         if target is not None:
             gcmd.respond_info("pa_bed: heating to %.0f C and waiting" % (target,))
             self.gcode.run_script_from_command("M109 S%.0f" % (target,))

@@ -380,7 +380,7 @@ class QidiAutoCalBed:
 
     def _run(self, gcmd):
         dry = gcmd.get_int('DRY', 0)
-        temp = gcmd.get_float('TEMP', DEFAULT_TEMP, above=150., below=350.)
+        temp = gcmd.get_float('TEMP', DEFAULT_TEMP, above=150., maxval=370.)
         blocks = gcmd.get_int('BLOCKS', DEFAULT_BLOCKS, minval=1, maxval=50)
         amp = gcmd.get_float('AMP', DEFAULT_AMP, above=0.02, below=1.0)
         leg = gcmd.get_float('LEG_MS', DEFAULT_LEG_MS, above=20., below=2000.)

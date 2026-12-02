@@ -277,14 +277,14 @@ def main():
                 str(dlg['text']))
 
     print("\n== temperature is clamped to what the chain will accept ==")
-    # qidi_auto_cal takes TEMP above=150 below=350, both exclusive. The wizard
-    # must never produce a value that command would reject.
+    # qidi_auto_cal takes TEMP above=150 (exclusive) up to 370 (inclusive).
+    # The wizard must never produce a value that command would reject.
     g, mod = build(target=265.0)
     dlg = parse(g.run('QIDI_CALIBRATE'))
     for _ in range(20):
         dlg = parse(click(g, find(dlg, 'temp   +20')))
-    ok &= check("cannot be pushed to or past 350",
-                mod.state['temp'] <= 345.0, str(mod.state['temp']))
+    ok &= check("cannot be pushed past 370, and reaches it",
+                mod.state['temp'] == 370.0, str(mod.state['temp']))
     for _ in range(20):
         dlg = parse(click(g, find(dlg, 'temp   -20')))
     ok &= check("nor down to or past 150",

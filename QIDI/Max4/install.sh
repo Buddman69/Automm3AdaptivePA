@@ -73,6 +73,9 @@ done
 # The modules QIDI_CALIBRATE, QIDI_UPDATE and qidi_home need. Section name ==
 # module name, so there is no versioned-copy confusion to inherit.
 #
+# qidi_step_queue.py generates steps 1.25-1.5 s ahead instead of 0.45-0.7
+# on Valve Oil's Klipper, so a host stall does not empty the queue.
+#
 # qidi_home.py adds slow X/Y taps to every G28 and replaces Valve Oil's slip
 # correction with a re-home. See HOMING_DESIGN.md.
 #
@@ -85,11 +88,11 @@ done
 CORE=(qidi_flow_ramp.py qidi_pa_envelope.py qidi_pa_measure.py
       qidi_pa_table.py qidi_auto_cal.py qidi_cal_wizard.py qidi_update.py
       qidi_flow_bed_search.py qidi_pa_bed_measure.py qidi_auto_cal_bed.py
-      qidi_cal_wizard_bed.py qidi_home.py)
+      qidi_cal_wizard_bed.py qidi_home.py qidi_step_queue.py)
 CORE_SECTIONS=(qidi_flow_ramp qidi_pa_envelope qidi_pa_measure
                qidi_pa_table qidi_auto_cal qidi_cal_wizard qidi_update
                qidi_flow_bed_search qidi_pa_bed_measure qidi_auto_cal_bed
-               qidi_cal_wizard_bed qidi_home)
+               qidi_cal_wizard_bed qidi_home qidi_step_queue)
 
 # Read-only probes. Not needed to calibrate; useful for bringing up a new
 # machine or diagnosing a sensor. QIDI_CS_READ is in the README's first-run

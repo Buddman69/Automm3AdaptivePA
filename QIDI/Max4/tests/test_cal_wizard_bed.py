@@ -203,8 +203,8 @@ def main():
     dlg = parse(g.run('QIDI_CALIBRATE_BED'))
     for _ in range(20):
         dlg = parse(click(g, find(dlg, 'temp   +20')))
-    ok &= check("cannot be pushed to or past 350",
-                mod.state['temp'] <= 345.0, str(mod.state['temp']))
+    ok &= check("cannot be pushed past 370, and reaches it",
+                mod.state['temp'] == 370.0, str(mod.state['temp']))
 
     print("\n== Cancel runs nothing ==")
     g, mod = build()

@@ -28,3 +28,7 @@ existing one, and anything a later port to another model needs to know.
   chute macro resolved by role before heating; modules installed into both
   Klipper trees; `qidi_home.py` taps X/Y at 2 mm/s on every `G28` and
   replaces Valve Oil's in-place slip correction with a re-home. Valve Oil only.
+- [2026-12-02 — deeper step queue, calibration up to 370 °C](2026-12-02-step-queue-370c.md) —
+  `qidi_step_queue.py` widens Klipper 0.14's step-generation window from
+  0.45-0.70 s to 1.25-1.5 s, so a host stall doesn't empty the queue and slip
+  the servos. Every calibration TEMP limit is now 370 °C.

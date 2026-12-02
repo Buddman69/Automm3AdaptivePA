@@ -103,7 +103,7 @@ line width, precision, how many flow points, and a final review. **Nothing heats
 or moves until you press START.**
 
 The temperature screen **starts from whatever the printer already has set** and
-steps from there in ±1, ±5 and ±20 °C. So the normal flow is: set your filament's
+steps from there in ±1, ±5 and ±20 °C, up to 370 °C. So the normal flow is: set your filament's
 temperature as usual, run `QIDI_CALIBRATE`, and press *Use this*. If the printer
 is cold it starts at 275 °C — settable as `default_temp` under
 `[qidi_cal_wizard]`.
@@ -180,7 +180,7 @@ Same parameters as the chute versions above.
 | Parameter | Default | What it does |
 |---|---|---|
 | `DRY=1` | – | Print the plan, change nothing |
-| `TEMP=` | 275 | Nozzle temperature |
+| `TEMP=` | 275 | Nozzle temperature, up to 370 °C |
 | `BLOCKS=` | 12 | Square-wave blocks per flow point — **precision** |
 | `AMP=` | 0.5 | Square-wave amplitude as a fraction of v_E |
 | `POINTS=` | 5 | Number of flow points |
@@ -474,3 +474,24 @@ stop. Check that the purge chute and wiper still line up after the first
 home.
 
 Design notes and every measurement behind it: [HOMING_DESIGN.md](HOMING_DESIGN.md).
+
+## Deeper step queue (Valve Oil's Klipper)
+
+`qidi_step_queue.py`, section `[qidi_step_queue]`, installed with everything
+else.
+
+**The problem.** Valve Oil's Klipper is Klipper 0.14, which generates motor
+steps only **0.45-0.70 s** ahead of the print. QIDI's older Klipper generates
+them 1-2 s ahead. If Klipper's main loop stalls for longer than that, the
+queue runs dry and the X/Y servos can slip. One stall of 0.72 s mid-print
+slipped X by 15 and Y by 10 step cycles. With QIDI's Klipper on the same
+machine, no stall ever emptied the queue.
+
+**The fix.** This module widens the window to **1.25-1.50 s** at startup. It
+doesn't edit any Valve Oil file. Valve Oil refuses to start its own Klipper if
+any of its files change, so it sets the two values in memory instead. Steps
+are still only generated for moves already planned, so pressure-advance
+changes still land on the right moves. On QIDI's Klipper it does nothing.
+
+`QIDI_STEP_QUEUE` reports the window in effect. `low:` and `high:` under
+`[qidi_step_queue]` change it.

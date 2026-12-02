@@ -51,10 +51,10 @@ NOZZLE_GEOM = {
 TEMP_STEPS = (20, 5, 1)
 DEFAULT_TEMP = 275.0
 
-# QIDI_AUTO_CALIBRATE_BED takes TEMP with above=150 and below=350, both
-# EXCLUSIVE, the same bounds as the chute chain. Clamp inside those.
+# QIDI_AUTO_CALIBRATE_BED takes TEMP above=150 (exclusive) up to 370
+# (inclusive), the same bounds as the chute chain. Clamp inside those.
 TEMP_MIN = 155.0
-TEMP_MAX = 345.0
+TEMP_MAX = 370.0
 
 BLOCKS_CHOICES = [(12, "standard - about 4 min"),
                   (20, "better - about 6 min"),

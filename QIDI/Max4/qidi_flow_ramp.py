@@ -407,7 +407,7 @@ class QidiFlowRamp:
         steps = gcmd.get_int('STEPS', 8, minval=3, maxval=24)
         qmin = gcmd.get_float('QMIN', 2.0, above=0.)
         qmax = gcmd.get_float('QMAX', 9.98, above=0.)
-        temp = gcmd.get_float('TEMP', 275., minval=170., maxval=300.)
+        temp = gcmd.get_float('TEMP', 275., minval=170., maxval=370.)
         step_time = gcmd.get_float('STEP_TIME', 3.5, minval=1., maxval=15.)
         hz = gcmd.get_float('HZ', 30., minval=5., maxval=77.)
         var_abort = gcmd.get_float('VARIANCE_ABORT', DEFAULT_VARIANCE_GF,
@@ -1016,7 +1016,7 @@ class QidiFlowRamp:
     def _run_SEARCH(self, gcmd):
         self._resolve_trash(gcmd)
         read = self._sensor(gcmd)
-        temp = gcmd.get_float('TEMP', 275., minval=170., maxval=300.)
+        temp = gcmd.get_float('TEMP', 275., minval=170., maxval=370.)
         start = gcmd.get_float('START', SEARCH_START, above=0.)
         step = gcmd.get_float('STEP', SEARCH_COARSE_STEP, above=0.)
         fine = gcmd.get_float('FINE', SEARCH_FINE_STEP, above=0.)
