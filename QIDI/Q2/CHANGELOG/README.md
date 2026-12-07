@@ -37,3 +37,6 @@ using this machine's own measured values rather than copying the X-Max 4's.
   the abort was built from the module default (201), so a cell configured
   at 178 stopped at ~1863 gf instead of 1650. `qidi_flow_ramp.py`,
   `qidi_flow_bed_search.py` and their tests.
+- [2026-11-20 — the .cfg no longer stops Klipper starting](2026-11-20-cfg-options.md) —
+  `park_x` and the wipe offsets were set as options that no module reads, so
+  Klipper refused to start. Now comments, plus `tests/test_cfg_options.py`.
