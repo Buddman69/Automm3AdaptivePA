@@ -1,15 +1,15 @@
-# build_exe.ps1 - build the Windows installer executable
+# build_exe.ps1 - build the Windows installer executable (Plus 5 build)
 #
 # Copyright (C) 2026  Budd
 # Licensed under PolyForm Strict 1.0.0 - see LICENSE.md.
 #
 #   .\build_exe.ps1 -Build qidi
 #
-# Produces dist\QIDI-Max4-Calibration-Installer.exe - one file, no Python
-# needed on the machine that runs it. Named with the model in it because the
-# Q2 build (a separate codebase, QIDI/Q2/) produces its own installer too -
-# without a model in the filename, two unrelated printers' installers would
-# be indistinguishable sitting in the same Downloads folder.
+# Produces dist\QIDI-Plus5-Calibration-Installer-<build>.exe - one file, no
+# Python needed on the machine that runs it. Named with the model in it
+# because the Max4 and Q2 builds (separate codebases under QIDI/) produce
+# their own installers too - without a model in the filename, unrelated
+# printers' installers would be indistinguishable in the same Downloads folder.
 #
 # WHY THE MODULES ARE BUNDLED IN
 #   --add-data puts every klippy extra and printer_setup.sh INSIDE the exe.
@@ -63,7 +63,7 @@ $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
 
 $B = $Builds[$Build]
-$Name = "QIDI-Max4-Calibration-Installer-$($B.Suffix)"
+$Name = "QIDI-Plus5-Calibration-Installer-$($B.Suffix)"
 
 $Modules = @(
     "qidi_flow_ramp.py", "qidi_pa_envelope.py", "qidi_pa_measure.py",
