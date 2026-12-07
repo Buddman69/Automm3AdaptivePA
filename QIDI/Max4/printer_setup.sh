@@ -7,6 +7,7 @@
 # connection, after prepending the settings it reads as plain assignments:
 #
 #   EXTRAS CFG LOGS DRY CLEAN CLEANLOGS OWNER_MARKER KNOWN SECTIONS STAMP
+#   BUILD     - which installer build this is (empty from install.sh)
 #   PAYLOAD   - the modules, as a base64 tar (empty on a dry run)
 #
 # It lives in its own file so install.sh and the Windows .exe cannot drift
@@ -34,6 +35,19 @@ if [ "$VO_EXTRAS" != "$EXTRAS" ] && [ -d "$VO_EXTRAS" ]; then
 fi
 echo "   ok - printer.cfg found; installing into:"
 for t in $TREES; do echo "      $t"; done
+
+# The build the .exe was made for. Checked before anything is copied, so a
+# mismatch changes nothing.
+case "${BUILD:-}" in
+  valve-oil)
+    [ "$TREES" != "$EXTRAS" ] || die "this is the Valve Oil build, but Valve Oil's Klipper (~/vo-klipper) is not on this printer. Use the QIDI-firmware build, or install Valve Oil first." ;;
+  qidi)
+    if [ "$TREES" != "$EXTRAS" ]; then
+      echo "   NOTE: Valve Oil is on this printer and this is the QIDI-firmware"
+      echo "   build. Calibration works on both; the Valve Oil build also has"
+      echo "   the Valve-Oil-only modules. Continuing."
+    fi ;;
+esac
 echo
 
 # -- what is already here ---------------------------------------------------

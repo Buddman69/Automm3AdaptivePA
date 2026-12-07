@@ -7,6 +7,7 @@
 # connection, after prepending the settings it reads as plain assignments:
 #
 #   EXTRAS CFG LOGS DRY CLEAN CLEANLOGS OWNER_MARKER KNOWN SECTIONS STAMP
+#   BUILD     - which installer build this is (empty from install.sh)
 #   PAYLOAD   - the modules, as a base64 tar (empty on a dry run)
 #
 # It lives in its own file so install.sh and the Windows .exe cannot drift
@@ -21,6 +22,10 @@ die() { echo "   ERROR: $*"; exit 1; }
 [ -w "$EXTRAS" ] || die "$EXTRAS is not writable"
 [ -f "$CFG" ]    || die "no $CFG"
 echo "   ok - klippy/extras is writable, printer.cfg found"
+
+# The build the .exe was made for. The Q2 builds install the same modules;
+# only the login differs. Said here so a log shows which one ran.
+[ -n "${BUILD:-}" ] && echo "   build: $BUILD"
 echo
 
 # -- what is already here ---------------------------------------------------

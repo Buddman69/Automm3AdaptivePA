@@ -221,15 +221,17 @@ cat <<'DONE'
       (needs --diagnostics; skip if you did not install those)
 
    2. Measure counts-per-gram-force for THIS machine.
-      The shipped default (182.96) belongs to one specific cell
-      and mount. Every abort threshold depends on it, and it is
-      the ONLY overload protection the printer has.
-      See README.md, "Calibrating counts per gram".
+      The shipped default, 182.96, was measured on one Max 4.
+      Every force and the 1650 gf abort depend on it, and it is
+      the ONLY overload protection the printer has. The wizard
+      asks for it just before START, starting at that value -
+      enter yours there. See README.md.
 
    3. QIDI_CALIBRATE
       Type this into the printer's web console - either in a
       browser at the printer's IP, or OrcaSlicer's Device tab,
-      which is the same page. A dialog asks six questions.
+      which is the same page. A dialog asks a few questions
+      (on the bed is the default).
       Nothing heats or moves until you press START.
 
       Choose DRY RUN on the last screen the first time. It

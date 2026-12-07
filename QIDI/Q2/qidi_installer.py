@@ -29,6 +29,7 @@ ONE SHARED PRINTER-SIDE SCRIPT
 
 import base64
 import io
+import json
 import os
 import socket
 import sys
@@ -37,8 +38,37 @@ import time
 
 APP = "QIDI auto-calibration installer"
 
-DEFAULT_USER = "qidi"
-DEFAULT_PASS = "qiditech"
+
+
+def resource(name):
+    """Files are bundled into the .exe by PyInstaller and unpacked to a temp
+    directory at run time; when running as a plain script they sit next to it."""
+    base = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, name)
+
+
+def _build_info():
+    """Which build this exe is: build_exe.ps1 -Build writes build_info.json
+    into it. Run as a plain script there is none, and nothing is assumed."""
+    try:
+        # utf-8-sig: Windows PowerShell 5.1 writes a BOM with -Encoding UTF8.
+        with open(resource("build_info.json"), "r", encoding="utf-8-sig") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+BUILD = _build_info()
+# "qidi" (QIDI's own firmware), "valve-oil", "fw-1.1.1" (Q2 only), or "" when
+# run from source. printer_setup.sh refuses a build that does not match the
+# printer it finds, before anything is copied.
+VARIANT = BUILD.get("build", "")
+BUILD_LABEL = BUILD.get("label", "from source - any firmware")
+
+DEFAULT_USER = BUILD.get("user", "qidi")
+DEFAULT_PASS = BUILD.get("password", "qiditech")
+LOGIN_NOTE = BUILD.get("login_note", "These are the QIDI defaults and are "
+                                     "almost certainly right.")
 SSH_PORT = 22
 MOONRAKER_PORT = 7125
 
@@ -66,21 +96,23 @@ DIAG_SECTIONS = ["qidi_cs_locate", "qidi_cs_read", "qidi_cs_proto",
                  "qidi_cs_timing", "qidi_cs_clock", "qidi_cs_validate",
                  "qidi_cs_bulk", "qidi_cs_batch"]
 
+# Modules that only do anything on Valve Oil. A QIDI-firmware build leaves
+# them out; KNOWN below still lists them, so an install never deletes one that
+# is already there.
+VO_ONLY = []
+ALL_CORE = list(CORE)
+if VARIANT in ("qidi", "fw-1.1.1"):
+    CORE = [f for f in CORE if f not in VO_ONLY]
+    CORE_SECTIONS = [x for x in CORE_SECTIONS if x + ".py" not in VO_ONLY]
+
 # Cleanup compares against every module the project ships, never just the ones
 # being installed now - see install.sh for why that distinction matters.
-KNOWN = CORE + DIAG
+KNOWN = ALL_CORE + DIAG
 OWNER_MARKER = "Copyright (C) 2026  Budd"
 
 REDDIT_URL = "https://www.reddit.com/user/Sport_Subject/"
 WISHLIST_URL = ("https://www.amazon.com.au/hz/wishlist/ls/"
                 "2ZFL750GMOMU1?ref_=wl_share")
-
-
-def resource(name):
-    """Files are bundled into the .exe by PyInstaller and unpacked to a temp
-    directory at run time; when running as a plain script they sit next to it."""
-    base = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(base, name)
 
 
 def rule(ch="="):
@@ -224,6 +256,7 @@ def build_script(files, sections, dry, clean, cleanlogs, user):
         "KNOWN": " ".join(KNOWN),
         "SECTIONS": " ".join(sections),
         "STAMP": time.strftime("%Y%m%d-%H%M%S"),
+        "BUILD": VARIANT,
     }
     out = ["%s=%s" % (k, sh_quote(v)) for k, v in settings.items()]
     out.append("PAYLOAD='%s'" % ("" if dry else build_payload(files)))
@@ -314,17 +347,17 @@ def finish(ok):
       the load cell is reachable before anything heats.
 
    2. Measure counts-per-gram-force for THIS machine.
-      The shipped default (201, measured on one Q2) belongs to
-      one specific cell and mount. Every abort threshold depends
-      on it, and it is the ONLY overload protection the printer
-      has. See README.md, "The one number you must measure
-      yourself".
+      The shipped default, 201, was measured on one Q2.
+      Every force and the 1650 gf abort depend on it, and it is
+      the ONLY overload protection the printer has. The wizard
+      asks for it just before START, starting at that value -
+      enter yours there. See README.md.
 
    3. QIDI_CALIBRATE DRY=1
       Type this into the printer's web console - either in a
       browser at the printer's address, or OrcaSlicer's Device
-      tab, which is the same page. A dialog asks six questions
-      and heats nothing.
+      tab, which is the same page. A dialog asks a few questions
+      (on the bed is the default) and heats nothing.
 
    4. QIDI_CALIBRATE
       Watched, with the machine in front of you.
@@ -344,13 +377,17 @@ def main():
     rule()
     print(" " + APP)
     print(" Puts the calibration modules on your QIDI printer.")
+    print(" Build: " + BUILD_LABEL)
+    if BUILD.get("untested"):
+        print()
+        print(" UNTESTED BUILD - %s" % BUILD["untested"])
     rule()
 
     host = choose_host()
 
     print()
     print("Printer login")
-    print("  These are the QIDI defaults and are almost certainly right.")
+    print("  " + LOGIN_NOTE)
     print("  Change them only if you have set your own.")
     user = ask("   SSH username", DEFAULT_USER)
     password = ask_password("   SSH password", DEFAULT_PASS)
@@ -386,7 +423,7 @@ def main():
         name = type(e).__name__
         if "Auth" in name:
             print("   The username or password was not accepted.")
-            print("   The QIDI defaults are %s / %s."
+            print("   This build's defaults are %s / %s."
                   % (DEFAULT_USER, DEFAULT_PASS))
         elif isinstance(e, (socket.timeout, OSError)):
             print("   Could not reach %s. Check the printer is on, on the" % host)

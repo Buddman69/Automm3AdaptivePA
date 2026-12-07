@@ -151,7 +151,7 @@ INSTALLABLE = re.compile(r'^qidi_[A-Za-z0-9_]+\.py$')
 # grep pattern - the two must always agree on what counts as "the marker".
 SAVE_CONFIG_RE = re.compile(r'^#\*# <-* SAVE_CONFIG', re.MULTILINE)
 
-PRETTY = {'qidi': 'QIDI', 'max4': 'Max4', 'q2': 'Q2'}
+PRETTY = {'qidi': 'QIDI', 'max4': 'Max4', 'q2': 'Q2', 'plus5': 'Plus 5'}
 
 
 def pretty(s):

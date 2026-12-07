@@ -3,7 +3,7 @@
 # Copyright (C) 2026  Budd
 # Licensed under PolyForm Strict 1.0.0 - see LICENSE.md.
 #
-#   .\build_exe.ps1
+#   .\build_exe.ps1 -Build qidi
 #
 # Produces dist\QIDI-Q2-Calibration-Installer.exe - one file, no Python
 # needed on the machine that runs it. Named with the model in it because the
@@ -30,10 +30,44 @@
 #   installer genuinely does not need admin: it writes only over SSH to the
 #   printer, and touches nothing on the PC outside its own temp directory.
 
+# ONE EXE PER RELEASE BUILD
+#   -Build picks which firmware the exe is for. It writes build_info.json into
+#   the exe; the installer reads it for its banner, default login and module
+#   list, and printer_setup.sh refuses a printer that does not match (a Valve
+#   Oil build on a printer without Valve Oil's Klipper) before copying
+#   anything. The klippy modules themselves are the same in every build.
+param(
+    [Parameter(Mandatory = $true)]
+    [ValidateSet("qidi", "fw-1.1.1")]
+    [string]$Build
+)
+
+$Builds = @{
+    'qidi' = @{
+        Label    = 'Q2, QIDI firmware 01.01.03.04'
+        Suffix   = 'QIDI-FW-01.01.03.04'
+        Exclude  = @()
+        User     = $null
+        Password = $null
+        Note     = $null
+        Untested = 'Not run on a Q2 by the author. Ported from X-Max 4 code using Q2 firmware data and other people''s Q2 runs.'
+    }
+    'fw-1.1.1' = @{
+        Label    = 'Q2, QIDI firmware 1.1.1'
+        Suffix   = 'QIDI-FW-1.1.1'
+        Exclude  = @()
+        User     = 'mks'
+        Password = 'makerbase'
+        Note     = 'Q2 firmware 1.1.1 logs in as mks (its files live in /home/mks). makerbase is the usual password on that system - NOT confirmed on a Q2.'
+        Untested = 'Not run on a Q2 by the author. Ported from X-Max 4 code using Q2 firmware data and other people''s Q2 runs.'
+    }
+}
+
 $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
 
-$Name = "QIDI-Q2-Calibration-Installer"
+$B = $Builds[$Build]
+$Name = "QIDI-Q2-Calibration-Installer-$($B.Suffix)"
 
 $Modules = @(
     "qidi_flow_ramp.py", "qidi_pa_envelope.py", "qidi_pa_measure.py",
@@ -49,6 +83,10 @@ $Modules = @(
     "qidi_cs_bulk.py", "qidi_cs_batch.py",
     "printer_setup.sh"
 )
+
+$Modules = $Modules | Where-Object { $B.Exclude -notcontains $_ }
+Write-Host "build: $($B.Label)" -ForegroundColor Cyan
+if ($B.Exclude.Count) { Write-Host "   left out: $($B.Exclude -join ', ')" }
 
 Write-Host "checking sources ..." -ForegroundColor Cyan
 $missing = $Modules | Where-Object { -not (Test-Path $_) }
@@ -73,6 +111,17 @@ Write-Host "   ok"
 # file at the root of the bundle, which is where resource() looks.
 $addData = @()
 foreach ($m in $Modules) { $addData += @("--add-data", "$m;.") }
+
+# build_info.json - see the -Build note at the top.
+$info = [ordered]@{ build = $Build; label = $B.Label }
+if ($B.User)     { $info.user = $B.User }
+if ($B.Password) { $info.password = $B.Password }
+if ($B.Note)     { $info.login_note = $B.Note }
+if ($B.Untested) { $info.untested = $B.Untested }
+New-Item -ItemType Directory -Force -Path "build" | Out-Null
+$infoPath = Join-Path "build" "build_info.json"
+$info | ConvertTo-Json | Set-Content -Path $infoPath -Encoding UTF8
+$addData += @("--add-data", "$infoPath;.")
 
 Write-Host "building ..." -ForegroundColor Cyan
 & python -m PyInstaller `
