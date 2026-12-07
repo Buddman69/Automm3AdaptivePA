@@ -172,6 +172,44 @@ def main():
     ok &= check("the air filter is the very last thing switched off",
                 order[-1] == 'M106', str(order))
 
+    print("\n== COUNTS_PER_GF reaches both force stages, and only them ==")
+    tmp = tempfile.mkdtemp()
+    g, mod = build(tmp)
+    out = "\n".join(g.run('QIDI_AUTO_CALIBRATE', COUNTS_PER_GF=190.25))
+    for stage in ('QIDI_FLOW_SEARCH', 'QIDI_PA_MEASURE'):
+        ok &= check("%s gets this run's scale" % stage,
+                    any(s.startswith(stage + ' ')
+                        and s.endswith(' COUNTS_PER_GF=190.25')
+                        for s in g.scripts),
+                    str([s for s in g.scripts if s.startswith(stage)]))
+    ok &= check("nothing else is given it",
+                all('COUNTS_PER_GF' not in s for s in g.scripts
+                    if not s.startswith(('QIDI_FLOW_SEARCH ', 'QIDI_PA_MEASURE '))),
+                str(g.scripts))
+    ok &= check("and the run says which scale it used",
+                '190.25 counts/gf' in out, out[:400])
+    tmp = tempfile.mkdtemp()
+    g, mod = build(tmp)
+    g.run('QIDI_AUTO_CALIBRATE')
+    ok &= check("without it, no stage is given a scale - each keeps its own",
+                not any('COUNTS_PER_GF' in s for s in g.scripts),
+                str(g.scripts))
+    tmp = tempfile.mkdtemp()
+    g, mod = build(tmp)
+    out = "\n".join(g.run('QIDI_AUTO_CALIBRATE', DRY=1, COUNTS_PER_GF=190.25))
+    ok &= check("the dry-run plan shows the scale too",
+                'COUNTS_PER_GF=190.25' in out, out[:600])
+    for bad in (10, 5000):
+        tmp = tempfile.mkdtemp()
+        g, mod = build(tmp)
+        try:
+            g.run('QIDI_AUTO_CALIBRATE', COUNTS_PER_GF=bad)
+            ok &= check("COUNTS_PER_GF=%d is refused" % bad, False,
+                        "no error")
+        except RuntimeError as e:
+            ok &= check("COUNTS_PER_GF=%d is refused" % bad,
+                        g.scripts == [], str(g.scripts))
+
     print("\n== the results block is byte-for-byte what gets pasted ==")
     tmp = tempfile.mkdtemp()
     g, mod = build(tmp)

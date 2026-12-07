@@ -130,6 +130,43 @@ def _rank_decodings(decoded):
     return [(score, name, st) for _bad, score, name, st in ranked]
 
 
+# Q2 firmware 1.1.1's cs1237.so has no read_origin_data() - the wrapper every
+# tare and Stage 1 reading goes through - so every run stopped with
+# "read_origin_data is not callable" (GitHub issue #1). Its raw
+# query_cs1237_read path IS there, as query_cs1237_end_cmd: the same command
+# Stage 3 already samples at ~220 Hz. On the X-Max 4 that path was validated
+# against the wrapper to 0.61 sigma on scale over 1347 gf, so the same tare and
+# counts_per_gf apply. Raw replies tear 1.4-7% of the time, orders of
+# magnitude out of band, so each reading is the median of three good replies.
+RAW_READS_PER_VALUE = 3
+RAW_MAX_ATTEMPTS = 8
+
+
+def _raw_reader(sensor):
+    """A read() built on the raw path, or None if the sensor lacks it."""
+    cmd = getattr(sensor, 'query_cs1237_end_cmd', None)
+    oid = getattr(sensor, 'oid', None)
+    if cmd is None or oid is None or not callable(getattr(cmd, 'send', None)):
+        return None
+
+    def read():
+        vals = []
+        for _ in range(RAW_MAX_ATTEMPTS):
+            resp = cmd.send([oid, 0, 4])
+            blob = resp.get('data') if isinstance(resp, dict) else None
+            if isinstance(blob, str):
+                blob = blob.encode('latin-1', 'replace')
+            if blob and len(blob) >= 3:
+                u = blob[0] | (blob[1] << 8) | (blob[2] << 16)
+                vals.append(u - 0x1000000 if u & 0x800000 else u)
+                if len(vals) == RAW_READS_PER_VALUE:
+                    vals.sort()
+                    return float(vals[len(vals) // 2])
+        raise RuntimeError("raw load-cell read: %d of %d replies usable"
+                           % (len(vals), RAW_MAX_ATTEMPTS))
+    return read
+
+
 class QidiCSRead:
     def __init__(self, config):
         self.printer = config.get_printer()
@@ -218,7 +255,13 @@ class QidiCSRead:
 
         read = getattr(sensor, 'read_origin_data', None)
         if read is None:
-            raise gcmd.error("qidi_cs_read: no read_origin_data on the sensor")
+            read = _raw_reader(sensor)  # firmware 1.1.1 - see _raw_reader
+            if read is None:
+                raise gcmd.error("qidi_cs_read: no read_origin_data on the "
+                                 "sensor, and no raw query_cs1237_read path")
+            gcmd.respond_info("qidi_cs_read: this firmware has no "
+                              "read_origin_data() - reading the raw "
+                              "query_cs1237_read path instead (median of 3)")
         if not callable(read):
             # Stage A said it is a method; if a future firmware makes it a
             # property, getattr already did the read.

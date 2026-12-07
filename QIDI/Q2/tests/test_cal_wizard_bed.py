@@ -159,6 +159,12 @@ def main():
     dlg = parse(click(g, find(dlg, 'Use these')))
     dlg = parse(click(g, find(dlg, '12 blocks')))
     dlg = parse(click(g, find(dlg, '5 points')))
+    ok &= check("the scale is asked just before the review",
+                'Load-cell scale' in dlg['title'], str(dlg['title']))
+    ok &= check("and starts at the stock value this build ships with",
+                any('201.00 counts per gram-force' in t for t in dlg['text']),
+                str(dlg['text']))
+    dlg = parse(click(g, find(dlg, 'Use this')))
     ok &= check("the review screen warns about the BED, not the chute",
                 any('BED CENTRE' in t for t in dlg['text'])
                 and not any('purge chute' in t and 'HEATS' not in t
@@ -169,13 +175,14 @@ def main():
                 str(g.scripts))
     ok &= check("and it is QIDI_AUTO_CALIBRATE_BED with every answer",
                 g.scripts[0] == 'QIDI_AUTO_CALIBRATE_BED TEMP=265 BLOCKS=12 '
-                                'POINTS=5 LAYER=0.240 WIDTH=0.620',
+                                'POINTS=5 LAYER=0.240 WIDTH=0.620 '
+                                'COUNTS_PER_GF=201.00',
                 str(g.scripts))
 
     print("\n== the dry run goes through the same path ==")
     g, mod = build()
     dlg = parse(g.run('QIDI_CALIBRATE_BED', TEMP=275, NOZZLE=0.6, BLOCKS=12,
-                      POINTS=5))
+                      POINTS=5, COUNTS_PER_GF=201.00))
     dlg = parse(click(g, find(dlg, 'Use these')))
     click(g, find(dlg, 'Dry run'))
     ok &= check("DRY=1 is appended", g.scripts[0].endswith(' DRY=1'),
@@ -191,7 +198,7 @@ def main():
                 'Nozzle' in dlg['title'], str(dlg['title']))
     g, mod = build()
     dlg = parse(g.run('QIDI_CALIBRATE_BED', TEMP=250, NOZZLE=0.4, LAYER=0.18,
-                      WIDTH=0.65, BLOCKS=20, POINTS=7))
+                      WIDTH=0.65, BLOCKS=20, POINTS=7, COUNTS_PER_GF=201.00))
     ok &= check("seeding everything goes straight to the review",
                 'Ready' in dlg['title'], str(dlg['title']))
     click(g, find(dlg, 'START'))
@@ -203,8 +210,8 @@ def main():
     dlg = parse(g.run('QIDI_CALIBRATE_BED'))
     for _ in range(20):
         dlg = parse(click(g, find(dlg, 'temp   +20')))
-    ok &= check("cannot be pushed to or past 350",
-                mod.state['temp'] <= 345.0, str(mod.state['temp']))
+    ok &= check("cannot be pushed past 370, and reaches it",
+                mod.state['temp'] == 370.0, str(mod.state['temp']))
 
     print("\n== Cancel runs nothing ==")
     g, mod = build()
@@ -222,6 +229,68 @@ def main():
     ok &= check("it repaints a question instead of launching",
                 'Ready' not in dlg['title'], str(dlg['title']))
     ok &= check("and runs nothing", g.scripts == [], str(g.scripts))
+
+    print("\n== the load-cell scale ==")
+    g, mod = build()
+    dlg = parse(g.run('QIDI_CALIBRATE_BED', TEMP=275, NOZZLE=0.6, LAYER=0.24,
+                      WIDTH=0.62, BLOCKS=12, POINTS=5))
+    ok &= check("an unseeded scale is asked before the review",
+                'Load-cell scale' in dlg['title'], str(dlg['title']))
+    ok &= check("with coarse, medium and fine steps both ways",
+                [b[0] for b in dlg['buttons']][:6]
+                == ['scale   -10', 'scale   +10', 'scale   -1', 'scale   +1',
+                    'scale   -0.1', 'scale   +0.1'],
+                str([b[0] for b in dlg['buttons']]))
+    dlg = parse(click(g, find(dlg, 'scale   +10')))
+    dlg = parse(click(g, '_QIDI_CAL_BED_STEP ADJ=scale BY=-0.1'))
+    want = round(201.00 + 10 - 0.1, 2)
+    ok &= check("steps land exactly and repaint the scale screen",
+                'Load-cell scale' in dlg['title']
+                and any('%.2f counts per gram-force' % want in t
+                        for t in dlg['text']), str(dlg['text']))
+    dlg = parse(click(g, find(dlg, 'Stock value')))
+    ok &= check("Stock value puts it back",
+                abs(mod.state['scale'] - 201.00) < 1e-9,
+                str(mod.state['scale']))
+    dlg = parse(click(g, find(dlg, 'scale   -10')))
+    dlg = parse(click(g, find(dlg, 'Use this')))
+    ok &= check("a changed scale is marked as your own on the review",
+                any('(your own)' in t for t in dlg['text']), str(dlg['text']))
+    ok &= check("and Back from the review returns to the scale",
+                find(dlg, 'Back').endswith('GOTO=scale'), str(dlg['footer']))
+    click(g, find(dlg, 'START'))
+    ok &= check("and it is passed to the bed chain",
+                g.scripts and g.scripts[0].startswith('QIDI_AUTO_CALIBRATE_BED ')
+                and g.scripts[0].endswith(
+                    'COUNTS_PER_GF=%.2f' % (201.00 - 10)),
+                str(g.scripts))
+    g, mod = build()
+    g.run('QIDI_CALIBRATE_BED')
+    for _ in range(200):
+        g.run('_QIDI_CAL_BED_STEP', ADJ='scale', BY=-10)
+    ok &= check("the scale cannot be stepped below 50",
+                mod.state['scale'] == 50.0, str(mod.state['scale']))
+
+    class Stage:
+        counts_per_gf = 190.5
+    g, mod = build()
+    mod.printer.add('qidi_flow_bed_search', Stage())
+    dlg = parse(g.run('QIDI_CALIBRATE_BED', TEMP=275, NOZZLE=0.6, LAYER=0.24,
+                      WIDTH=0.62, BLOCKS=12, POINTS=5))
+    ok &= check("a different printer.cfg value is offered, not imposed",
+                any(b[0] == 'printer.cfg value   190.50'
+                    for b in dlg['buttons'])
+                and abs(mod.state['scale'] - 201.00) < 1e-9,
+                str([b[0] for b in dlg['buttons']]))
+    g, mod = build()
+    dlg = parse(g.run('QIDI_CALIBRATE_BED', TEMP=275, NOZZLE=0.6, LAYER=0.24,
+                      WIDTH=0.62, BLOCKS=12, POINTS=5, COUNTS_PER_GF=201.5))
+    ok &= check("COUNTS_PER_GF on the command line skips the scale screen",
+                'Ready' in dlg['title'], str(dlg['title']))
+    click(g, find(dlg, 'START'))
+    ok &= check("and is passed through",
+                g.scripts and g.scripts[0].endswith('COUNTS_PER_GF=201.50'),
+                str(g.scripts))
 
     print("\n== bad input is refused, not guessed at ==")
     g, mod = build()

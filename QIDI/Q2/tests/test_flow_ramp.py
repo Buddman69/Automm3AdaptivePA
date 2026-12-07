@@ -121,9 +121,19 @@ class Cmd:
 
     def get_float(self, k, default=None, minval=None, maxval=None, above=None,
                   below=None):
-        # Klipper returns the default unchanged when it is None.
+        # Klipper returns the default unchanged when it is None, and checks
+        # the bounds only on a value - the same as get_int above.
         v = self._p.get(k, default)
-        return None if v is None else float(v)
+        if v is None:
+            return None
+        v = float(v)
+        for bound, bad, word in ((minval, lambda b: v < b, 'minimum of'),
+                                 (maxval, lambda b: v > b, 'maximum of'),
+                                 (above, lambda b: v <= b, 'be above'),
+                                 (below, lambda b: v >= b, 'be below')):
+            if bound is not None and bad(bound):
+                raise RuntimeError("%s must %s %s" % (k, word, bound))
+        return v
 
     def error(self, m):
         return RuntimeError(m)

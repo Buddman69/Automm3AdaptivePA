@@ -375,6 +375,44 @@ def grade(score):
 
 # --------------------------------------------------------------------------
 
+
+# Q2 firmware 1.1.1's cs1237.so has no read_origin_data() - the wrapper every
+# tare and Stage 1 reading goes through - so every run stopped with
+# "read_origin_data is not callable" (GitHub issue #1). Its raw
+# query_cs1237_read path IS there, as query_cs1237_end_cmd: the same command
+# Stage 3 already samples at ~220 Hz. On the X-Max 4 that path was validated
+# against the wrapper to 0.61 sigma on scale over 1347 gf, so the same tare and
+# counts_per_gf apply. Raw replies tear 1.4-7% of the time, orders of
+# magnitude out of band, so each reading is the median of three good replies.
+RAW_READS_PER_VALUE = 3
+RAW_MAX_ATTEMPTS = 8
+
+
+def _raw_reader(sensor):
+    """A read() built on the raw path, or None if the sensor lacks it."""
+    cmd = getattr(sensor, 'query_cs1237_end_cmd', None)
+    oid = getattr(sensor, 'oid', None)
+    if cmd is None or oid is None or not callable(getattr(cmd, 'send', None)):
+        return None
+
+    def read():
+        vals = []
+        for _ in range(RAW_MAX_ATTEMPTS):
+            resp = cmd.send([oid, 0, 4])
+            blob = resp.get('data') if isinstance(resp, dict) else None
+            if isinstance(blob, str):
+                blob = blob.encode('latin-1', 'replace')
+            if blob and len(blob) >= 3:
+                u = blob[0] | (blob[1] << 8) | (blob[2] << 16)
+                vals.append(u - 0x1000000 if u & 0x800000 else u)
+                if len(vals) == RAW_READS_PER_VALUE:
+                    vals.sort()
+                    return float(vals[len(vals) // 2])
+        raise RuntimeError("raw load-cell read: %d of %d replies usable"
+                           % (len(vals), RAW_MAX_ATTEMPTS))
+    return read
+
+
 class QidiPABedMeasure:
     def __init__(self, config):
         self.printer = config.get_printer()
@@ -458,6 +496,8 @@ class QidiPABedMeasure:
         raw = getattr(sensor, 'query_cs1237_end_cmd', None) if sensor else None
         oid = getattr(sensor, 'oid', None) if sensor else None
         read = getattr(sensor, 'read_origin_data', None) if sensor else None
+        if sensor is not None and not callable(read):
+            read = _raw_reader(sensor)  # firmware 1.1.1 - see _raw_reader
         if raw is None or oid is None or not callable(read):
             raise gcmd.error("pa_bed: sensor not usable - run QIDI_CS_LOCATE")
         return sensor, read, raw, oid
@@ -642,7 +682,13 @@ class QidiPABedMeasure:
         # stray exception into a command error rather than a Klipper internal
         # error, which would shut down every MCU.
         err_cls = type(gcmd.error("probe"))
+        saved_cpg = self.counts_per_gf
         try:
+            # COUNTS_PER_GF= is this run's load-cell scale - the calibration
+            # wizard asks for it. Only this command uses it; the configured
+            # value is put back below, so the default never drifts.
+            self.counts_per_gf = gcmd.get_float('COUNTS_PER_GF', saved_cpg,
+                                                minval=50., maxval=1000.)
             return self._run(gcmd)
         except err_cls:
             raise
@@ -650,6 +696,8 @@ class QidiPABedMeasure:
             logging.exception("qidi_pa_bed_measure: unhandled error")
             raise gcmd.error("pa_bed: internal error, printer left running: "
                              "%s: %s" % (type(e).__name__, str(e)[:160]))
+        finally:
+            self.counts_per_gf = saved_cpg
 
     def _plan(self, gcmd):
         leg_s = gcmd.get_float('LEG_MS', DEFAULT_LEG_MS, above=20.,
@@ -756,7 +804,7 @@ class QidiPABedMeasure:
         #
         # Checking a temperature at the start says nothing about what it will be
         # a minute later. Setting it is what makes the stage correct on its own.
-        target = gcmd.get_float('TEMP', None, above=150., below=350.)
+        target = gcmd.get_float('TEMP', None, above=150., maxval=370.)
         if target is not None:
             gcmd.respond_info("pa_bed: heating to %.0f C and waiting" % (target,))
             self.gcode.run_script_from_command("M109 S%.0f" % (target,))

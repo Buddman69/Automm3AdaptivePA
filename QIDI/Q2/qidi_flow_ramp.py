@@ -304,6 +304,43 @@ def _loglog_fit(qs, fs):
             'points': len(pts)}
 
 
+# Q2 firmware 1.1.1's cs1237.so has no read_origin_data() - the wrapper every
+# tare and Stage 1 reading goes through - so every run stopped with
+# "read_origin_data is not callable" (GitHub issue #1). Its raw
+# query_cs1237_read path IS there, as query_cs1237_end_cmd: the same command
+# Stage 3 already samples at ~220 Hz. On the X-Max 4 that path was validated
+# against the wrapper to 0.61 sigma on scale over 1347 gf, so the same tare and
+# counts_per_gf apply. Raw replies tear 1.4-7% of the time, orders of
+# magnitude out of band, so each reading is the median of three good replies.
+RAW_READS_PER_VALUE = 3
+RAW_MAX_ATTEMPTS = 8
+
+
+def _raw_reader(sensor):
+    """A read() built on the raw path, or None if the sensor lacks it."""
+    cmd = getattr(sensor, 'query_cs1237_end_cmd', None)
+    oid = getattr(sensor, 'oid', None)
+    if cmd is None or oid is None or not callable(getattr(cmd, 'send', None)):
+        return None
+
+    def read():
+        vals = []
+        for _ in range(RAW_MAX_ATTEMPTS):
+            resp = cmd.send([oid, 0, 4])
+            blob = resp.get('data') if isinstance(resp, dict) else None
+            if isinstance(blob, str):
+                blob = blob.encode('latin-1', 'replace')
+            if blob and len(blob) >= 3:
+                u = blob[0] | (blob[1] << 8) | (blob[2] << 16)
+                vals.append(u - 0x1000000 if u & 0x800000 else u)
+                if len(vals) == RAW_READS_PER_VALUE:
+                    vals.sort()
+                    return float(vals[len(vals) // 2])
+        raise RuntimeError("raw load-cell read: %d of %d replies usable"
+                           % (len(vals), RAW_MAX_ATTEMPTS))
+    return read
+
+
 class QidiFlowRamp:
     def __init__(self, config):
         self.printer = config.get_printer()
@@ -333,7 +370,13 @@ class QidiFlowRamp:
         # Derive the clean-failure class from gcmd rather than importing it,
         # so this works against the mock harness too.
         err_cls = type(gcmd.error("probe"))
+        saved_cpg = self.counts_per_gf
         try:
+            # COUNTS_PER_GF= is this run's load-cell scale - the calibration
+            # wizard asks for it. Only this command uses it; the configured
+            # value is put back below, so the default never drifts.
+            self.counts_per_gf = gcmd.get_float('COUNTS_PER_GF', saved_cpg,
+                                                minval=50., maxval=1000.)
             return fn(gcmd)
         except err_cls:
             raise
@@ -341,6 +384,8 @@ class QidiFlowRamp:
             logging.exception("qidi_flow_ramp: unhandled error")
             raise gcmd.error("flow_ramp: internal error, printer left running: "
                              "%s: %s" % (type(e).__name__, str(e)[:160]))
+        finally:
+            self.counts_per_gf = saved_cpg
 
     # ------------------------------------------------------------------ utils
 
@@ -377,7 +422,11 @@ class QidiFlowRamp:
                              % (self.root_name, self.sensor_attr))
         read = getattr(s, 'read_origin_data', None)
         if not callable(read):
-            raise gcmd.error("flow_ramp: read_origin_data is not callable")
+            read = _raw_reader(s)       # firmware 1.1.1 - see _raw_reader
+        if read is None:
+            raise gcmd.error("flow_ramp: the load cell has neither "
+                             "read_origin_data() nor the raw "
+                             "query_cs1237_read path")
         return read
 
     def _sample(self, read, n, interval, gcmd):
@@ -433,7 +482,7 @@ class QidiFlowRamp:
         steps = gcmd.get_int('STEPS', 8, minval=3, maxval=24)
         qmin = gcmd.get_float('QMIN', 2.0, above=0.)
         qmax = gcmd.get_float('QMAX', 9.98, above=0.)
-        temp = gcmd.get_float('TEMP', 275., minval=170., maxval=300.)
+        temp = gcmd.get_float('TEMP', 275., minval=170., maxval=370.)
         step_time = gcmd.get_float('STEP_TIME', 3.5, minval=1., maxval=15.)
         hz = gcmd.get_float('HZ', 30., minval=5., maxval=77.)
         var_abort = gcmd.get_float('VARIANCE_ABORT', DEFAULT_VARIANCE_GF,
@@ -1058,7 +1107,7 @@ class QidiFlowRamp:
 
     def _run_SEARCH(self, gcmd):
         read = self._sensor(gcmd)
-        temp = gcmd.get_float('TEMP', 275., minval=170., maxval=300.)
+        temp = gcmd.get_float('TEMP', 275., minval=170., maxval=370.)
         start = gcmd.get_float('START', SEARCH_START, above=0.)
         step = gcmd.get_float('STEP', SEARCH_COARSE_STEP, above=0.)
         fine = gcmd.get_float('FINE', SEARCH_FINE_STEP, above=0.)
