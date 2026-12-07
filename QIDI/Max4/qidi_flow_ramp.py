@@ -54,7 +54,13 @@ COUNTS_PER_GF = 182.96
 # against a 6.0 threshold the slope noise (+/-11 gf/s) cannot resolve. Lowering
 # this number lowers the reported max flow.
 ABORT_GF = 1650.0
-DEFAULT_ABORT_COUNTS = int(ABORT_GF * COUNTS_PER_GF)     # 329,328 at 1800 gf
+# The force abort, in counts. It has to come from the CONFIGURED counts_per_gf,
+# not the module default: everything else here (every reported force, the
+# variance abort, and Stage 3's own abort) already uses self.counts_per_gf.
+# Built from COUNTS_PER_GF instead, a cell configured at 178 counts/gf
+# aborted at 1650 x 182.96 / 178 = ~1696 gf. Found on a Q2 (PR #5).
+def _default_abort_counts(counts_per_gf):
+    return int(ABORT_GF * counts_per_gf)
 
 # Backstop against a logic error dumping filament, not a budget. The real
 # budget is enforced per-step via e_left. A legitimate 12-flow up+down sweep
@@ -260,7 +266,11 @@ def _loglog_fit(qs, fs):
 # break the run. Klipper answers an unknown command with a console line and
 # carries on, so a missing chute macro would leave the nozzle extruding
 # wherever it was: _resolve_trash() checks before anything heats.
-TRASH_MACROS = ('OPTIMIZED_MOVE_TO_TRASH', 'VO_MOVE_TO_TRASH')
+# QIDI's own MOVE_TO_TRASH comes last: stock firmware has only that one,
+# and it is a plain move to the chute (G28 O X Y, M204 S10000, then the
+# same approach path). Valve Oil's are preferred wherever they exist.
+TRASH_MACROS = ('OPTIMIZED_MOVE_TO_TRASH', 'VO_MOVE_TO_TRASH',
+                'MOVE_TO_TRASH')
 
 
 class QidiFlowRamp:
@@ -293,7 +303,13 @@ class QidiFlowRamp:
         # Derive the clean-failure class from gcmd rather than importing it,
         # so this works against the mock harness too.
         err_cls = type(gcmd.error("probe"))
+        saved_cpg = self.counts_per_gf
         try:
+            # COUNTS_PER_GF= is this run's load-cell scale - the calibration
+            # wizard asks for it. Only this command uses it; the configured
+            # value is put back below, so the default never drifts.
+            self.counts_per_gf = gcmd.get_float('COUNTS_PER_GF', saved_cpg,
+                                                minval=50., maxval=1000.)
             return fn(gcmd)
         except err_cls:
             raise
@@ -301,6 +317,8 @@ class QidiFlowRamp:
             logging.exception("qidi_flow_ramp: unhandled error")
             raise gcmd.error("flow_ramp: internal error, printer left running: "
                              "%s: %s" % (type(e).__name__, str(e)[:160]))
+        finally:
+            self.counts_per_gf = saved_cpg
 
     # ------------------------------------------------------------------ utils
 
@@ -397,8 +415,8 @@ class QidiFlowRamp:
             if name in handlers:
                 self.trash_macro = name
                 return
-        raise gcmd.error("flow_ramp: none of %s exists - Valve Oil may have "
-                         "renamed its chute macro. Nothing was heated."
+        raise gcmd.error("flow_ramp: none of %s exists - no chute macro to "
+                         "move to. Nothing was heated."
                          % (', '.join(TRASH_MACROS),))
 
     def _run_RAMP(self, gcmd):
@@ -412,8 +430,9 @@ class QidiFlowRamp:
         hz = gcmd.get_float('HZ', 30., minval=5., maxval=77.)
         var_abort = gcmd.get_float('VARIANCE_ABORT', DEFAULT_VARIANCE_GF,
                                    minval=0.)
-        abort_counts = gcmd.get_int('ABORT_COUNTS', DEFAULT_ABORT_COUNTS,
-                                    minval=1000)
+        abort_counts = gcmd.get_int(
+            'ABORT_COUNTS', _default_abort_counts(self.counts_per_gf),
+            minval=1000)
         max_e = gcmd.get_float('MAX_E', DEFAULT_MAX_E_MM, above=0.)
         retract = gcmd.get_float('RETRACT', 2.0, minval=0., maxval=10.)
         wipe = gcmd.get_int('WIPE', 1, minval=0, maxval=1)
@@ -1024,8 +1043,9 @@ class QidiFlowRamp:
         hz = gcmd.get_float('HZ', 30., minval=5., maxval=77.)
         var_abort = gcmd.get_float('VARIANCE_ABORT', DEFAULT_VARIANCE_GF,
                                    minval=0.)
-        abort_counts = gcmd.get_int('ABORT_COUNTS', DEFAULT_ABORT_COUNTS,
-                                    minval=1000)
+        abort_counts = gcmd.get_int(
+            'ABORT_COUNTS', _default_abort_counts(self.counts_per_gf),
+            minval=1000)
         max_e = gcmd.get_float('MAX_E', DEFAULT_MAX_E_MM, above=0.)
         retract = gcmd.get_float('RETRACT', 2.0, minval=0., maxval=10.)
         wipe = gcmd.get_int('WIPE', 1, minval=0, maxval=1)

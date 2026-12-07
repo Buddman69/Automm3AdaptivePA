@@ -117,6 +117,22 @@ def main():
         ok &= check('rejects %s' % word, err is not None
                     and mod.BGFLUSH_SG_LOW_TIME == 0.45)
 
+    print("== on Valve Oil 26.11.30.1+ (already 1.95-2.20 s) ==")
+    mod, mq = fake_klipper_014()
+    mod.BGFLUSH_SG_LOW_TIME, mod.BGFLUSH_SG_HIGH_TIME = 1.95, 2.20
+    p, g, q = build({'motion_queuing': mq})
+    ok &= check('never shortened', mod.BGFLUSH_SG_LOW_TIME == 1.95
+                and mod.BGFLUSH_SG_HIGH_TIME == 2.20,
+                '%s-%s' % (mod.BGFLUSH_SG_LOW_TIME, mod.BGFLUSH_SG_HIGH_TIME))
+    ok &= check('reported as not applied', q.applied is None
+                and 'left as it is' in q.status, q.status)
+    mod, mq = fake_klipper_014()
+    mod.BGFLUSH_SG_LOW_TIME, mod.BGFLUSH_SG_HIGH_TIME = 1.0, 1.2
+    build({'motion_queuing': mq})
+    ok &= check('each limit raised only as far as needed',
+                mod.BGFLUSH_SG_LOW_TIME == 1.25
+                and mod.BGFLUSH_SG_HIGH_TIME == 1.5)
+
     print("== on QIDI's Klipper (no motion_queuing) ==")
     p, g, q = build({})
     c = GCmd()

@@ -154,7 +154,14 @@ def main():
     print("\n== a full click-through runs the right command ==")
     g, mod = build(target=265.0)
     dlg = parse(g.run('QIDI_CALIBRATE'))
-    ok &= check("screen 1 starts from the temperature already set in the UI",
+    ok &= check("screen 1 asks where to run", 'Where' in dlg['title'],
+                str(dlg['title']))
+    ok &= check("and the bed is the recommended, primary choice",
+                dlg['buttons'][0][0].startswith('On the bed')
+                and dlg['buttons'][0][2] == 'primary',
+                str(dlg['buttons']))
+    dlg = parse(click(g, find(dlg, 'On the bed')))
+    ok &= check("screen 2 starts from the temperature already set in the UI",
                 any('265' in t for t in dlg['text']), str(dlg['text']))
     ok &= check("and offers coarse, medium and fine steps both ways",
                 [b[0] for b in dlg['buttons']]
@@ -173,9 +180,17 @@ def main():
     dlg = parse(click(g, find(dlg, 'Use these')))
     dlg = parse(click(g, find(dlg, '12 blocks')))
     dlg = parse(click(g, find(dlg, '5 points')))
+    ok &= check("the scale is asked just before the review",
+                'Load-cell scale' in dlg['title'], str(dlg['title']))
+    ok &= check("and starts at the stock value this build ships with",
+                any('182.96 counts per gram-force' in t for t in dlg['text']),
+                str(dlg['text']))
+    dlg = parse(click(g, find(dlg, 'Use this')))
     ok &= check("the last screen reviews every answer",
                 any('265' in t for t in dlg['text'])
-                and any('12 blocks' in t for t in dlg['text']),
+                and any('12 blocks' in t for t in dlg['text'])
+                and any('182.96 counts/gf  (stock)' in t for t in dlg['text'])
+                and any('over the bed' in t for t in dlg['text']),
                 str(dlg['text']))
     ok &= check("and warns that it heats and extrudes",
                 any('HEATS' in t for t in dlg['text']), str(dlg['text']))
@@ -183,8 +198,9 @@ def main():
     ok &= check("exactly one command was run", len(g.scripts) == 1,
                 str(g.scripts))
     ok &= check("with every answer passed through",
-                g.scripts[0] == 'QIDI_AUTO_CALIBRATE TEMP=265 BLOCKS=12 '
-                                'POINTS=5 LAYER=0.240 WIDTH=0.620',
+                g.scripts[0] == 'QIDI_AUTO_CALIBRATE_BED TEMP=265 BLOCKS=12 '
+                                'POINTS=5 LAYER=0.240 WIDTH=0.620 '
+                                'COUNTS_PER_GF=182.96',
                 str(g.scripts))
     ok &= check("and the dialog was closed first",
                 '// action:prompt_end' in g.output, str(g.output[:2]))
@@ -193,8 +209,9 @@ def main():
     g, mod = build()
     # NOZZLE seeds the geometry's starting values but not the answer, so that
     # screen is still shown - the user has to see what it will be measured at.
-    dlg = parse(g.run('QIDI_CALIBRATE', TEMP=275, NOZZLE=0.6, BLOCKS=12,
-                      POINTS=5))
+    dlg = parse(g.run('QIDI_CALIBRATE', LOCATION='BED', TEMP=275,
+                      NOZZLE=0.6, BLOCKS=12, POINTS=5,
+                      COUNTS_PER_GF=182.96))
     ok &= check("a seeded nozzle still shows the geometry screen",
                 'Geometry' in dlg['title'], str(dlg['title']))
     dlg = parse(click(g, find(dlg, 'Use these')))
@@ -205,7 +222,8 @@ def main():
     print("\n== DRY=1 on the command line ==")
     g, mod = build()
     dlg = parse(g.run('QIDI_CALIBRATE', DRY=1, TEMP=275, NOZZLE=0.6,
-                      LAYER=0.24, WIDTH=0.62, BLOCKS=12, POINTS=5))
+                      LAYER=0.24, WIDTH=0.62, BLOCKS=12, POINTS=5,
+                      LOCATION='BED', COUNTS_PER_GF=182.96))
     ok &= check("the review screen says it is a dry run",
                 'Dry run' in dlg['title'], str(dlg['title']))
     ok &= check("and does not threaten to heat anything",
@@ -227,7 +245,8 @@ def main():
 
     g, mod = build()
     dlg = parse(g.run('QIDI_CALIBRATE', TEMP=275, NOZZLE=0.6, LAYER=0.24,
-                      WIDTH=0.62, BLOCKS=12, POINTS=5))
+                      WIDTH=0.62, BLOCKS=12, POINTS=5, LOCATION='BED',
+                      COUNTS_PER_GF=182.96))
     ok &= check("without DRY the real run is primary",
                 dlg['buttons'][0][1] == '_QIDI_CAL_STEP GO=1',
                 str(dlg['buttons'][0]))
@@ -237,7 +256,7 @@ def main():
 
     print("\n== pre-seeding skips the question it answers ==")
     g, mod = build()
-    dlg = parse(g.run('QIDI_CALIBRATE', TEMP=250))
+    dlg = parse(g.run('QIDI_CALIBRATE', LOCATION='BED', TEMP=250))
     ok &= check("giving TEMP skips straight to the nozzle",
                 'Nozzle' in dlg['title'], str(dlg['title']))
     g, mod = build()
@@ -246,7 +265,8 @@ def main():
                 'Geometry' not in dlg['title'], str(dlg['title']))
     g, mod = build()
     dlg = parse(g.run('QIDI_CALIBRATE', TEMP=250, NOZZLE=0.4, LAYER=0.18,
-                      WIDTH=0.65, BLOCKS=20, POINTS=7))
+                      WIDTH=0.65, BLOCKS=20, POINTS=7, LOCATION='BED',
+                      COUNTS_PER_GF=182.96))
     ok &= check("seeding everything goes straight to the review",
                 'Ready' in dlg['title'], str(dlg['title']))
     click(g, find(dlg, 'START'))
@@ -255,7 +275,7 @@ def main():
 
     print("\n== the temperature steppers ==")
     g, mod = build(target=265.0)
-    dlg = parse(g.run('QIDI_CALIBRATE'))
+    dlg = parse(g.run('QIDI_CALIBRATE', LOCATION='BED'))
     dlg = parse(click(g, find(dlg, 'temp   +20')))
     ok &= check("coarse up: 265 -> 285", any('285 C' in t for t in dlg['text']),
                 str(dlg['text']))
@@ -269,7 +289,7 @@ def main():
     # A cold printer has no target to start from, which is exactly when a
     # calibration gets set up - so there must be a fallback.
     g, mod = build(target=0.0)
-    dlg = parse(g.run('QIDI_CALIBRATE'))
+    dlg = parse(g.run('QIDI_CALIBRATE', LOCATION='BED'))
     ok &= check("a cold printer falls back to the configured default",
                 any('275 C' in t for t in dlg['text']), str(dlg['text']))
     ok &= check("and does not claim to have started from a target",
@@ -280,7 +300,7 @@ def main():
     # qidi_auto_cal takes TEMP above=150 (exclusive) up to 370 (inclusive).
     # The wizard must never produce a value that command would reject.
     g, mod = build(target=265.0)
-    dlg = parse(g.run('QIDI_CALIBRATE'))
+    dlg = parse(g.run('QIDI_CALIBRATE', LOCATION='BED'))
     for _ in range(20):
         dlg = parse(click(g, find(dlg, 'temp   +20')))
     ok &= check("cannot be pushed past 370, and reaches it",
@@ -292,7 +312,7 @@ def main():
 
     print("\n== the geometry steppers ==")
     g, mod = build()
-    dlg = parse(g.run('QIDI_CALIBRATE', TEMP=275, NOZZLE=0.6))
+    dlg = parse(g.run('QIDI_CALIBRATE', LOCATION='BED', TEMP=275, NOZZLE=0.6))
     ok &= check("coarse and fine, both directions, for both values",
                 len(dlg['buttons']) == 8, str([b[0] for b in dlg['buttons']]))
     dlg = parse(click(g, find(dlg, 'layer   -0.04')))
@@ -312,7 +332,7 @@ def main():
 
     print("\n== the steppers are clamped to something printable ==")
     g, mod = build()
-    dlg = parse(g.run('QIDI_CALIBRATE', TEMP=275, NOZZLE=0.6))
+    dlg = parse(g.run('QIDI_CALIBRATE', LOCATION='BED', TEMP=275, NOZZLE=0.6))
     for _ in range(40):
         dlg = parse(click(g, find(dlg, 'layer   -0.04')))
     ok &= check("layer cannot be driven to zero or negative",
@@ -330,7 +350,8 @@ def main():
     for noz, layer, width in ((0.2, 0.10, 0.22), (0.4, 0.20, 0.42),
                               (0.6, 0.24, 0.62), (0.8, 0.40, 0.82)):
         g, mod = build()
-        dlg = parse(g.run('QIDI_CALIBRATE', TEMP=275, NOZZLE=noz))
+        dlg = parse(g.run('QIDI_CALIBRATE', LOCATION='BED', TEMP=275,
+                          NOZZLE=noz))
         ok &= check("%.1f -> %.2f layer / %.2f width" % (noz, layer, width),
                     abs(mod.state['layer'] - layer) < 1e-9
                     and abs(mod.state['width'] - width) < 1e-9,
@@ -364,7 +385,7 @@ def main():
                 str(mod.state))
     # Unlike the geometry, blocks and points have no default anywhere - seeing
     # their screen is not enough, they have to be chosen.
-    for screen in ('nozzle', 'geom', 'blocks', 'points'):
+    for screen in ('where', 'nozzle', 'geom', 'blocks', 'points', 'scale'):
         g.run('_QIDI_CAL_STEP', GOTO=screen)
     g.run('_QIDI_CAL_STEP', GO=1)
     ok &= check("visiting the precision screens without choosing is not enough",
@@ -374,17 +395,127 @@ def main():
     g.run('_QIDI_CAL_STEP', GO=1)
     ok &= check("but once every question is answered, START works",
                 len(g.scripts) == 1
-                and g.scripts[0].startswith('QIDI_AUTO_CALIBRATE'),
+                and g.scripts[0].startswith('QIDI_AUTO_CALIBRATE_BED '),
                 str(g.scripts))
 
     print("\n== Back goes back ==")
     g, mod = build()
     dlg = parse(g.run('QIDI_CALIBRATE', TEMP=275, NOZZLE=0.6, LAYER=0.24,
-                      WIDTH=0.62, BLOCKS=12, POINTS=5))
+                      WIDTH=0.62, BLOCKS=12, POINTS=5, LOCATION='BED',
+                      COUNTS_PER_GF=182.96))
     ok &= check("review has a Back button", bool(find(dlg, 'Back')))
     dlg = parse(click(g, find(dlg, 'Back')))
     ok &= check("which lands on the previous screen",
-                'Flow points' in dlg['title'], str(dlg['title']))
+                'Load-cell scale' in dlg['title'], str(dlg['title']))
+
+    print("\n== where it runs ==")
+    g, mod = build()
+    dlg = parse(g.run('QIDI_CALIBRATE', TEMP=275, NOZZLE=0.6, LAYER=0.24,
+                      WIDTH=0.62, BLOCKS=12, POINTS=5, COUNTS_PER_GF=182.96))
+    ok &= check("an unseeded location is still asked", 'Where' in dlg['title'],
+                str(dlg['title']))
+    dlg = parse(click(g, find(dlg, 'purge chute')))
+    ok &= check("choosing the chute goes on to the review",
+                'Ready' in dlg['title'], str(dlg['title']))
+    ok &= check("which says it runs over the chute",
+                any('over the purge chute' in t for t in dlg['text']),
+                str(dlg['text']))
+    click(g, find(dlg, 'START'))
+    ok &= check("and runs the chute chain",
+                g.scripts and g.scripts[0].startswith('QIDI_AUTO_CALIBRATE TEMP='),
+                str(g.scripts))
+    g, mod = build()
+    dlg = parse(g.run('QIDI_CALIBRATE', LOCATION='chute', TEMP=275,
+                      NOZZLE=0.6, LAYER=0.24, WIDTH=0.62, BLOCKS=12, POINTS=5,
+                      COUNTS_PER_GF=182.96))
+    ok &= check("LOCATION=CHUTE on the command line skips the question",
+                'Ready' in dlg['title'], str(dlg['title']))
+    click(g, find(dlg, 'START'))
+    ok &= check("and runs the chute chain",
+                g.scripts and g.scripts[0].startswith('QIDI_AUTO_CALIBRATE TEMP='),
+                str(g.scripts))
+    g, mod = build()
+    try:
+        g.run('QIDI_CALIBRATE', LOCATION='floor')
+        ok &= check("an unknown LOCATION is refused", False, "no error")
+    except RuntimeError as e:
+        ok &= check("an unknown LOCATION is refused",
+                    'LOCATION' in str(e), str(e))
+
+    print("\n== the load-cell scale ==")
+    g, mod = build()
+    dlg = parse(g.run('QIDI_CALIBRATE', LOCATION='BED', TEMP=275, NOZZLE=0.6,
+                      LAYER=0.24, WIDTH=0.62, BLOCKS=12, POINTS=5))
+    ok &= check("an unseeded scale is asked before the review",
+                'Load-cell scale' in dlg['title'], str(dlg['title']))
+    ok &= check("with coarse, medium and fine steps both ways",
+                [b[0] for b in dlg['buttons']][:6]
+                == ['scale   -10', 'scale   +10', 'scale   -1', 'scale   +1',
+                    'scale   -0.1', 'scale   +0.1'],
+                str([b[0] for b in dlg['buttons']]))
+    ok &= check("and a way back to the stock value",
+                any(b[0].startswith('Stock value') for b in dlg['buttons']),
+                str([b[0] for b in dlg['buttons']]))
+    ok &= check("no printer.cfg button when none is configured",
+                not any('printer.cfg' in b[0] for b in dlg['buttons']),
+                str([b[0] for b in dlg['buttons']]))
+    dlg = parse(click(g, find(dlg, 'scale   +10')))
+    dlg = parse(click(g, '_QIDI_CAL_STEP ADJ=scale BY=1'))  # exact: '+1' also matches '+10'
+    dlg = parse(click(g, find(dlg, 'scale   -0.1')))
+    want = round(182.96 + 10 + 1 - 0.1, 2)
+    ok &= check("steps land exactly, with no float drift",
+                any('%.2f counts per gram-force' % want in t
+                    for t in dlg['text']), str(dlg['text']))
+    ok &= check("and repaint the scale screen",
+                'Load-cell scale' in dlg['title'], str(dlg['title']))
+    dlg = parse(click(g, find(dlg, 'Stock value')))
+    ok &= check("Stock value puts it back and stays on the screen",
+                'Load-cell scale' in dlg['title']
+                and abs(mod.state['scale'] - 182.96) < 1e-9,
+                str(mod.state['scale']))
+    dlg = parse(click(g, find(dlg, 'scale   -10')))
+    dlg = parse(click(g, find(dlg, 'Use this')))
+    ok &= check("a changed scale is marked as your own on the review",
+                any('(your own)' in t for t in dlg['text']), str(dlg['text']))
+    click(g, find(dlg, 'START'))
+    ok &= check("and is passed to the chain",
+                g.scripts and g.scripts[0].endswith(
+                    'COUNTS_PER_GF=%.2f' % (182.96 - 10)),
+                str(g.scripts))
+    g, mod = build()
+    g.run('QIDI_CALIBRATE', LOCATION='BED')
+    for _ in range(200):
+        g.run('_QIDI_CAL_STEP', ADJ='scale', BY=-10)
+    ok &= check("the scale cannot be stepped below 50",
+                mod.state['scale'] == 50.0, str(mod.state['scale']))
+    for _ in range(200):
+        g.run('_QIDI_CAL_STEP', ADJ='scale', BY=10)
+    ok &= check("nor above 1000", mod.state['scale'] == 1000.0,
+                str(mod.state['scale']))
+
+    class Stage:
+        counts_per_gf = 190.5
+    g, mod = build()
+    mod.printer.add('qidi_flow_bed_search', Stage())
+    dlg = parse(g.run('QIDI_CALIBRATE', LOCATION='BED', TEMP=275, NOZZLE=0.6,
+                      LAYER=0.24, WIDTH=0.62, BLOCKS=12, POINTS=5))
+    ok &= check("a different printer.cfg value is offered",
+                any(b[0] == 'printer.cfg value   190.50'
+                    for b in dlg['buttons']),
+                str([b[0] for b in dlg['buttons']]))
+    ok &= check("but the stock value is still what it starts at",
+                abs(mod.state['scale'] - 182.96) < 1e-9,
+                str(mod.state['scale']))
+    g, mod = build()
+    dlg = parse(g.run('QIDI_CALIBRATE', LOCATION='BED', TEMP=275, NOZZLE=0.6,
+                      LAYER=0.24, WIDTH=0.62, BLOCKS=12, POINTS=5,
+                      COUNTS_PER_GF=201.5))
+    ok &= check("COUNTS_PER_GF on the command line skips the scale screen",
+                'Ready' in dlg['title'], str(dlg['title']))
+    click(g, find(dlg, 'START'))
+    ok &= check("and is passed through",
+                g.scripts and g.scripts[0].endswith('COUNTS_PER_GF=201.50'),
+                str(g.scripts))
 
     print("\n== bad input is refused, not guessed at ==")
     g, mod = build()

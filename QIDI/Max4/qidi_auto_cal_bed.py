@@ -175,7 +175,11 @@ SUPPORT_LINES = [
 # break the run. Klipper answers an unknown command with a console line and
 # carries on, so a missing chute macro would leave the nozzle extruding
 # wherever it was: _resolve_trash() checks before anything heats.
-TRASH_MACROS = ('OPTIMIZED_MOVE_TO_TRASH', 'VO_MOVE_TO_TRASH')
+# QIDI's own MOVE_TO_TRASH comes last: stock firmware has only that one,
+# and it is a plain move to the chute (G28 O X Y, M204 S10000, then the
+# same approach path). Valve Oil's are preferred wherever they exist.
+TRASH_MACROS = ('OPTIMIZED_MOVE_TO_TRASH', 'VO_MOVE_TO_TRASH',
+                'MOVE_TO_TRASH')
 
 
 class QidiAutoCalBed:
@@ -277,8 +281,8 @@ class QidiAutoCalBed:
             if name in handlers:
                 self.trash_macro = name
                 return
-        raise gcmd.error("bed_prepare: none of %s exists - Valve Oil may have "
-                         "renamed its chute macro. Nothing was heated."
+        raise gcmd.error("bed_prepare: none of %s exists - no chute macro to "
+                         "move to. Nothing was heated."
                          % (', '.join(TRASH_MACROS),))
 
     def _run_PREPARE(self, gcmd):
@@ -390,6 +394,11 @@ class QidiAutoCalBed:
         bed_feed = gcmd.get_float('BED_FEED', self.bed_down_feed, above=0.)
         layer = gcmd.get_float('LAYER', None)
         width = gcmd.get_float('WIDTH', None)
+        # This run's load-cell scale, from the wizard. Absent, each stage
+        # uses its configured counts_per_gf as before.
+        cpg = gcmd.get_float('COUNTS_PER_GF', None, minval=50.,
+                             maxval=1000.)
+        scale = "" if cpg is None else " COUNTS_PER_GF=%.2f" % (cpg,)
         geom = ""
         if layer is not None:
             geom += " LAYER=%.3f" % (layer,)
@@ -402,6 +411,9 @@ class QidiAutoCalBed:
             "over the lowered bed. Wiping happens at the chute; the bed "
             "stays down the whole time and is NOT raised back up at the end."
             % (temp, pts, blocks, 100 * amp))
+        if cpg is not None:
+            gcmd.respond_info("auto_cal_bed: load-cell scale %.2f counts/gf "
+                              "for this run" % (cpg,))
         if skip_flow:
             gcmd.respond_info("auto_cal_bed: SKIP_FLOW - reusing the last "
                               "QIDI_FLOW_BED_SEARCH result")
@@ -410,12 +422,13 @@ class QidiAutoCalBed:
             for step in ("1  QIDI_BED_PREPARE  (G28 - mandatory, always - "
                          "capture bed centre, chute, bed down to Z%.0f)"
                          % bed_z,
-                         "2  QIDI_FLOW_BED_SEARCH TEMP=%.0f COOLDOWN=0" % temp,
+                         "2  QIDI_FLOW_BED_SEARCH TEMP=%.0f COOLDOWN=0%s"
+                         % (temp, scale),
                          "3  QIDI_FLOW_BED_WIPE",
                          "4  QIDI_PA_ENVELOPE POINTS=%d AMP=%.2f%s  "
                          "(unchanged, pure maths)" % (pts, amp, geom),
                          "5  QIDI_PA_BED_MEASURE TEMP=%.0f BLOCKS=%d AMP=%.2f "
-                         "LEG_MS=%.0f" % (temp, blocks, amp, leg),
+                         "LEG_MS=%.0f%s" % (temp, blocks, amp, leg, scale),
                          "6  QIDI_FLOW_BED_WIPE",
                          "7  QIDI_PA_TABLE RUNS=1  (unchanged, pure maths)",
                          "8  M104 S0",
@@ -448,8 +461,8 @@ class QidiAutoCalBed:
                 # COOLDOWN=0 for the same reason as the chute routine: Stage 3
                 # does not set temperature on its own unless told to, and this
                 # keeps the nozzle hot and the melt conditioned between stages.
-                self._script("QIDI_FLOW_BED_SEARCH TEMP=%.0f COOLDOWN=0"
-                             % (temp,))
+                self._script("QIDI_FLOW_BED_SEARCH TEMP=%.0f COOLDOWN=0%s"
+                             % (temp, scale))
                 self._script("QIDI_FLOW_BED_WIPE")
             flow = self._read_json('flow_ramp.json', gcmd, stage)
             qmax = flow.get('working_max')
@@ -472,7 +485,7 @@ class QidiAutoCalBed:
             gcmd.respond_info("auto_cal_bed: ---- Stage 3: pressure advance "
                               "(bed centre) ----")
             self._script("QIDI_PA_BED_MEASURE TEMP=%.0f BLOCKS=%d AMP=%.2f "
-                         "LEG_MS=%.0f" % (temp, blocks, amp, leg))
+                         "LEG_MS=%.0f%s" % (temp, blocks, amp, leg, scale))
             self._script("QIDI_FLOW_BED_WIPE")
 
             # ---- Stage 4 : the Orca table - UNCHANGED, pure maths -------

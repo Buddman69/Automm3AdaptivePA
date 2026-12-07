@@ -121,9 +121,19 @@ class Cmd:
 
     def get_float(self, k, default=None, minval=None, maxval=None, above=None,
                   below=None):
-        # Klipper returns the default unchanged when it is None.
+        # Klipper returns the default unchanged when it is None, and checks
+        # the bounds only on a value - the same as get_int above.
         v = self._p.get(k, default)
-        return None if v is None else float(v)
+        if v is None:
+            return None
+        v = float(v)
+        for bound, bad, word in ((minval, lambda b: v < b, 'minimum of'),
+                                 (maxval, lambda b: v > b, 'maximum of'),
+                                 (above, lambda b: v <= b, 'be above'),
+                                 (below, lambda b: v >= b, 'be below')):
+            if bound is not None and bad(bound):
+                raise RuntimeError("%s must %s %s" % (k, word, bound))
+        return v
 
     def error(self, m):
         return RuntimeError(m)
@@ -575,6 +585,33 @@ def main():
                     "NameError escaped - this shuts both MCUs down")
 
     print("\n" + ("ALL TESTS PASSED" if ok else "SOME TESTS FAILED"))
+
+    print("\n== the force abort follows the CONFIGURED counts_per_gf ==")
+    # A cell configured at 178 counts/gf must abort at 1650 gf, i.e.
+    # 1650 x 178 counts - not 1650 x 201 (the module default), which on that
+    # cell is ~1863 gf.
+    for cmd, kw in (('QIDI_FLOW_RAMP', dict(STEPS=3, QMIN=2.0, QMAX=4.0, HZ=30, PRIME=0)),
+                    ('QIDI_FLOW_SEARCH', dict(MAXQ=5, START=5, STEP=10, FINE=1))):
+        g, mod, s, th, p = build(tmp)
+        mod.counts_per_gf = 178.0
+        seen = []
+        orig_step = mod._run_step
+
+        def capture(gcmd, read, toolhead, idx, q, hz, tare, abort_counts,
+                    *a, **k):
+            seen.append(abort_counts)
+            return orig_step(gcmd, read, toolhead, idx, q, hz, tare,
+                             abort_counts, *a, **k)
+        mod._run_step = capture
+        try:
+            g.run(cmd, **kw)
+        except Exception:
+            pass
+        ok &= check("%s: abort at 1650 gf x 178 counts/gf = %d counts"
+                    % (cmd, int(FR.ABORT_GF * 178.0)),
+                    bool(seen) and set(seen) == {int(FR.ABORT_GF * 178.0)},
+                    str(sorted(set(seen))))
+
     return 0 if ok else 1
 
 

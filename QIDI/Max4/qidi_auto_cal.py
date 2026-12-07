@@ -297,6 +297,11 @@ class QidiAutoCal:
         home = gcmd.get_int('HOME', -1, minval=-1, maxval=1)
         layer = gcmd.get_float('LAYER', None)
         width = gcmd.get_float('WIDTH', None)
+        # This run's load-cell scale, from the wizard. Absent, each stage
+        # uses its configured counts_per_gf as before.
+        cpg = gcmd.get_float('COUNTS_PER_GF', None, minval=50.,
+                             maxval=1000.)
+        scale = "" if cpg is None else " COUNTS_PER_GF=%.2f" % (cpg,)
         geom = ""
         if layer is not None:
             geom += " LAYER=%.3f" % (layer,)
@@ -308,6 +313,9 @@ class QidiAutoCal:
             "flow points (%d blocks, dv %.0f%%), wiping between and again at "
             "%.0f C on the way down."
             % (temp, pts, blocks, 100 * amp, self.cooldown_c))
+        if cpg is not None:
+            gcmd.respond_info("auto_cal: load-cell scale %.2f counts/gf "
+                              "for this run" % (cpg,))
         if skip_flow:
             gcmd.respond_info("auto_cal: SKIP_FLOW - reusing the last "
                               "QIDI_FLOW_SEARCH result")
@@ -315,12 +323,12 @@ class QidiAutoCal:
             gcmd.respond_info("auto_cal: DRY - showing the plan only")
             for step in ("0  G28  (skipped if already homed; HOME=1 forces "
                          "it, HOME=0 skips it)",
-                         "1  QIDI_FLOW_SEARCH TEMP=%.0f COOLDOWN=0  (stays hot for Stage 3)" % temp,
+                         "1  QIDI_FLOW_SEARCH TEMP=%.0f COOLDOWN=0%s  (stays hot for Stage 3)" % (temp, scale),
                          "2  QIDI_FLOW_WIPE",
                          "3  QIDI_PA_ENVELOPE POINTS=%d AMP=%.2f%s"
                          % (pts, amp, geom),
                          "4  QIDI_PA_MEASURE TEMP=%.0f BLOCKS=%d AMP=%.2f "
-                         "LEG_MS=%.0f" % (temp, blocks, amp, leg),
+                         "LEG_MS=%.0f%s" % (temp, blocks, amp, leg, scale),
                          "5  QIDI_FLOW_WIPE",
                          "6  QIDI_PA_TABLE RUNS=1",
                          "7  M104 S0",
@@ -351,7 +359,8 @@ class QidiAutoCal:
                 # the lowest flow point, 2.92 mm3/s, hit the 1650 gf abort at
                 # 1662 gf, having made more force cold than 23 mm3/s made hot.
                 # This module owns the shutdown; see _cooldown_wipe.
-                self._script("QIDI_FLOW_SEARCH TEMP=%.0f COOLDOWN=0" % (temp,))
+                self._script("QIDI_FLOW_SEARCH TEMP=%.0f COOLDOWN=0%s"
+                             % (temp, scale))
                 self._script("QIDI_FLOW_WIPE")
             flow = self._read_json('flow_ramp.json', gcmd, stage)
             qmax = flow.get('working_max')
@@ -375,7 +384,7 @@ class QidiAutoCal:
             # hot. It costs nothing when the temperature is already there, and
             # it means Stage 3 no longer depends on that being true.
             self._script("QIDI_PA_MEASURE TEMP=%.0f BLOCKS=%d AMP=%.2f "
-                         "LEG_MS=%.0f" % (temp, blocks, amp, leg))
+                         "LEG_MS=%.0f%s" % (temp, blocks, amp, leg, scale))
             self._script("QIDI_FLOW_WIPE")
 
             # ---- Stage 4 : the Orca table -------------------------------

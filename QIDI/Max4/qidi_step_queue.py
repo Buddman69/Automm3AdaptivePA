@@ -31,6 +31,12 @@
 #
 #   On QIDI's Klipper there is no motion_queuing and this does nothing.
 #
+#   IT ONLY EVER RAISES THE WINDOW. Valve Oil 26.11.30.1 moved the same two
+#   constants to 1.95 / 2.20 s itself (and toolhead's BUFFER_TIME_HIGH to
+#   2.5). Setting ours unconditionally would then have SHORTENED the queue to
+#   1.25 / 1.50. Each limit is set to whichever is further ahead, Klipper's or
+#   ours, so on a current Valve Oil this changes nothing and says so.
+#
 # USAGE
 #   [qidi_step_queue]
 #   #low: 1.25     refill when generated steps fall to this far ahead (s)
@@ -72,11 +78,18 @@ class QidiStepQueue:
             logging.info("qidi_step_queue: %s", self.status)
             return
         was = (getattr(mod, LOW_NAME), getattr(mod, HIGH_NAME))
-        setattr(mod, LOW_NAME, self.low)
-        setattr(mod, HIGH_NAME, self.high)
+        low, high = max(was[0], self.low), max(was[1], self.high)
+        if (low, high) == was:
+            self.status = ("Klipper already generates steps %.2f-%.2f s"
+                           " ahead, at least %.2f-%.2f - left as it is"
+                           % (was + (self.low, self.high)))
+            logging.info("qidi_step_queue: %s", self.status)
+            return
+        setattr(mod, LOW_NAME, low)
+        setattr(mod, HIGH_NAME, high)
         self.applied = was
         self.status = ("steps generated %.2f-%.2f s ahead (Klipper's"
-                       " default %.2f-%.2f)" % ((self.low, self.high) + was))
+                       " default %.2f-%.2f)" % ((low, high) + was))
         logging.info("qidi_step_queue: %s", self.status)
 
     cmd_QIDI_STEP_QUEUE_help = "Report the step-generation window in effect"

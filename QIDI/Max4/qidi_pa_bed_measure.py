@@ -348,7 +348,11 @@ def grade(score):
 # break the run. Klipper answers an unknown command with a console line and
 # carries on, so a missing chute macro would leave the nozzle extruding
 # wherever it was: _resolve_trash() checks before anything heats.
-TRASH_MACROS = ('OPTIMIZED_MOVE_TO_TRASH', 'VO_MOVE_TO_TRASH')
+# QIDI's own MOVE_TO_TRASH comes last: stock firmware has only that one,
+# and it is a plain move to the chute (G28 O X Y, M204 S10000, then the
+# same approach path). Valve Oil's are preferred wherever they exist.
+TRASH_MACROS = ('OPTIMIZED_MOVE_TO_TRASH', 'VO_MOVE_TO_TRASH',
+                'MOVE_TO_TRASH')
 
 
 class QidiPABedMeasure:
@@ -623,7 +627,13 @@ class QidiPABedMeasure:
         # stray exception into a command error rather than a Klipper internal
         # error, which would shut down every MCU.
         err_cls = type(gcmd.error("probe"))
+        saved_cpg = self.counts_per_gf
         try:
+            # COUNTS_PER_GF= is this run's load-cell scale - the calibration
+            # wizard asks for it. Only this command uses it; the configured
+            # value is put back below, so the default never drifts.
+            self.counts_per_gf = gcmd.get_float('COUNTS_PER_GF', saved_cpg,
+                                                minval=50., maxval=1000.)
             return self._run(gcmd)
         except err_cls:
             raise
@@ -631,6 +641,8 @@ class QidiPABedMeasure:
             logging.exception("qidi_pa_bed_measure: unhandled error")
             raise gcmd.error("pa_bed: internal error, printer left running: "
                              "%s: %s" % (type(e).__name__, str(e)[:160]))
+        finally:
+            self.counts_per_gf = saved_cpg
 
     def _plan(self, gcmd):
         leg_s = gcmd.get_float('LEG_MS', DEFAULT_LEG_MS, above=20.,
@@ -673,8 +685,8 @@ class QidiPABedMeasure:
             if name in handlers:
                 self.trash_macro = name
                 return
-        raise gcmd.error("pa_bed: none of %s exists - Valve Oil may have "
-                         "renamed its chute macro. Nothing was heated."
+        raise gcmd.error("pa_bed: none of %s exists - no chute macro to "
+                         "move to. Nothing was heated."
                          % (', '.join(TRASH_MACROS),))
 
     def _run(self, gcmd):

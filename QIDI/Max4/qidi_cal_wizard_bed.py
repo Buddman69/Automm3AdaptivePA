@@ -34,8 +34,16 @@
 #   QIDI_CALIBRATE_BED LAYER=0.18 WIDTH=0.65  pre-seed, skip the geometry
 #                                              screens
 #   QIDI_CALIBRATE_BED TEMP=265 BLOCKS=20     pre-seed anything else
+#   QIDI_CALIBRATE_BED COUNTS_PER_GF=190.5    your own load-cell scale
 #
 #   Pre-seeded values skip their screen, exactly as QIDI_CALIBRATE does.
+#
+# THE LOAD-CELL SCALE SCREEN
+#   Last question before the review. It starts at the stock scale this build
+#   ships with (stock_counts_per_gf: in this section to change it) and can be
+#   stepped to someone's own measured value; printer.cfg's counts_per_gf is one
+#   button away when it differs. The answer goes to the chain as COUNTS_PER_GF=
+#   and holds for that one run only.
 
 import logging
 
@@ -66,14 +74,21 @@ POINTS_CHOICES = [(3, "quick - a coarse curve"),
 
 GEOM_STEPS = (0.04, 0.01)
 
-SCREENS = ('temp', 'nozzle', 'geom', 'blocks', 'points', 'review')
+# The load-cell scale this build ships with, measured on Budd's own printer
+# against a kitchen scale. The same bounds the stages accept.
+STOCK_COUNTS_PER_GF = 182.96
+SCALE_STEPS = (10., 1., 0.1)
+SCALE_MIN = 50.
+SCALE_MAX = 1000.
+
+SCREENS = ('temp', 'nozzle', 'geom', 'blocks', 'points', 'scale', 'review')
 
 ANSWERS = {'temp': ('temp',), 'nozzle': ('nozzle',),
            'geom': ('layer', 'width'), 'blocks': ('blocks',),
-           'points': ('points',)}
+           'points': ('points',), 'scale': ('scale',)}
 
 KEY_SCREEN = {'temp': 'temp', 'nozzle': 'nozzle', 'blocks': 'blocks',
-              'points': 'points'}
+              'points': 'points', 'scale': 'scale'}
 
 
 class QidiCalWizardBed:
@@ -84,6 +99,9 @@ class QidiCalWizardBed:
         self.def_nozzle = config.getfloat('nozzle_diameter', 0.6, above=0.)
         self.def_temp = config.getfloat('default_temp', DEFAULT_TEMP,
                                         minval=TEMP_MIN, maxval=TEMP_MAX)
+        self.stock_scale = config.getfloat('stock_counts_per_gf',
+                                           STOCK_COUNTS_PER_GF,
+                                           minval=SCALE_MIN, maxval=SCALE_MAX)
         self.state = {}
         self.seeded = set()
         self.visited = set()
@@ -121,6 +139,16 @@ class QidiCalWizardBed:
         except Exception:
             return 0.0
 
+    def _config_scale(self):
+        """printer.cfg's counts_per_gf for the bed force stages, or None if
+        it is not set or reads the same as the stock value."""
+        for name in ('qidi_flow_bed_search', 'qidi_pa_bed_measure'):
+            obj = self.printer.lookup_object(name, None)
+            v = getattr(obj, 'counts_per_gf', None) if obj else None
+            if isinstance(v, (int, float)) and abs(v - self.stock_scale) > 0.005:
+                return float(v)
+        return None
+
     # -- the screens -------------------------------------------------------
     def _screen_temp(self):
         big, mid, small = TEMP_STEPS
@@ -136,7 +164,7 @@ class QidiCalWizardBed:
         if started >= 150.:
             lines.append("(started from the target already set: %.0f C)"
                          % started)
-        return ("Calibrate Bed 1/6  -  Temperature", lines, b,
+        return ("Calibrate Bed 1/7  -  Temperature", lines, b,
                 [("Use this", "_QIDI_CAL_BED_STEP DONE=temp", "primary"),
                  self._cancel()])
 
@@ -147,7 +175,7 @@ class QidiCalWizardBed:
             h, w = NOZZLE_GEOM[d]
             b.append(("%.1f mm      (%.2f layer / %.2f width)" % (d, h, w),
                       "_QIDI_CAL_BED_STEP SET=nozzle VAL=%.1f" % d, colour))
-        return ("Calibrate Bed 2/6  -  Nozzle",
+        return ("Calibrate Bed 2/7  -  Nozzle",
                 ["Which nozzle is fitted.",
                  "This only picks the starting geometry - you can adjust it "
                  "next."],
@@ -163,7 +191,7 @@ class QidiCalWizardBed:
                 b.append(("%s   %+.2f" % (key, step),
                           "_QIDI_CAL_BED_STEP ADJ=%s BY=%.2f" % (key, step),
                           colour))
-        return ("Calibrate Bed 3/6  -  Geometry",
+        return ("Calibrate Bed 3/7  -  Geometry",
                 ["%.2f mm layer  /  %.2f mm line width" % (h, w),
                  "The table is only valid for the geometry it is measured at.",
                  "To jump straight to a value instead, cancel and run:",
@@ -177,7 +205,7 @@ class QidiCalWizardBed:
               "_QIDI_CAL_BED_STEP SET=blocks VAL=%d" % n,
               "primary" if n == 12 else "secondary")
              for n, what in BLOCKS_CHOICES]
-        return ("Calibrate Bed 4/6  -  Precision",
+        return ("Calibrate Bed 4/7  -  Precision",
                 ["How many square-wave blocks per flow point.",
                  "Precision comes from transition count and averages down "
                  "cleanly, so more blocks keeps helping."],
@@ -188,16 +216,46 @@ class QidiCalWizardBed:
               "_QIDI_CAL_BED_STEP SET=points VAL=%d" % n,
               "primary" if n == 5 else "secondary")
              for n, what in POINTS_CHOICES]
-        return ("Calibrate Bed 5/6  -  Flow points",
+        return ("Calibrate Bed 5/7  -  Flow points",
                 ["How many flow rates to measure PA at.",
                  "Each one becomes two rows of the Orca table."],
                 b, [self._back('blocks'), self._cancel()])
+
+    def _screen_scale(self):
+        """Steppers again - there is no text input. Starts at the stock value
+        this build ships with; printer.cfg's own value is one button away."""
+        b = []
+        for step in sorted(SCALE_STEPS, reverse=True):
+            for sign in (-1, 1):
+                b.append(("scale   %+g" % (sign * step),
+                          "_QIDI_CAL_BED_STEP ADJ=scale BY=%g" % (sign * step),
+                          "orange" if step == SCALE_STEPS[0] else "amber"))
+        b.append(("Stock value   %.2f" % self.stock_scale,
+                  "_QIDI_CAL_BED_STEP SET=scale VAL=%.2f" % self.stock_scale,
+                  "secondary"))
+        cfg = self._config_scale()
+        if cfg is not None:
+            b.append(("printer.cfg value   %.2f" % cfg,
+                      "_QIDI_CAL_BED_STEP SET=scale VAL=%.2f" % cfg,
+                      "secondary"))
+        return ("Calibrate Bed 6/7  -  Load-cell scale",
+                ["%.2f counts per gram-force" % self.state['scale'],
+                 "Leave it at the stock value unless you have measured your "
+                 "own load cell against a scale.",
+                 "Every force and the 1650 gf safety abort use this number."],
+                b,
+                [("Use this", "_QIDI_CAL_BED_STEP DONE=scale", "primary"),
+                 self._back('points'), self._cancel()])
 
     def _screen_review(self):
         s = self.state
         lines = ["%.0f C     %.1f mm nozzle" % (s['temp'], s['nozzle']),
                  "%.2f layer / %.2f width" % (s['layer'], s['width']),
                  "%d blocks at %d flow points" % (s['blocks'], s['points']),
+                 "%.2f counts/gf%s" % (s['scale'],
+                                       "  (stock)" if abs(
+                                           s['scale'] - self.stock_scale)
+                                       < 0.005 else "  (your own)"),
                  ""]
         if self.dry:
             lines += ["DRY RUN - prints the plan only.",
@@ -215,9 +273,9 @@ class QidiCalWizardBed:
             buttons = [("START", "_QIDI_CAL_BED_STEP GO=1", "primary"),
                        ("Dry run - plan only, no heat, no motion",
                         "_QIDI_CAL_BED_STEP GO=1 DRY=1", "secondary")]
-        return ("Calibrate Bed 6/6  -  %s" % ("Dry run" if self.dry
+        return ("Calibrate Bed 7/7  -  %s" % ("Dry run" if self.dry
                                               else "Ready"),
-                lines, buttons, [self._back('points'), self._cancel()])
+                lines, buttons, [self._back('scale'), self._cancel()])
 
     def _back(self, screen):
         return ("Back", "_QIDI_CAL_BED_STEP GOTO=%s" % screen, "secondary")
@@ -228,8 +286,9 @@ class QidiCalWizardBed:
     def _command_line(self):
         s = self.state
         return ("QIDI_AUTO_CALIBRATE_BED TEMP=%.0f BLOCKS=%d POINTS=%d "
-                "LAYER=%.3f WIDTH=%.3f"
-                % (s['temp'], s['blocks'], s['points'], s['layer'], s['width']))
+                "LAYER=%.3f WIDTH=%.3f COUNTS_PER_GF=%.2f"
+                % (s['temp'], s['blocks'], s['points'], s['layer'], s['width'],
+                   s['scale']))
 
     # -- the state machine -------------------------------------------------
     def _show(self, name):
@@ -269,6 +328,10 @@ class QidiCalWizardBed:
         if key == 'temp':
             self.state[key] = min(max(v, TEMP_MIN), TEMP_MAX)
             return
+        if key == 'scale':
+            self.state[key] = min(max(round(self.state[key] + by, 2),
+                                      SCALE_MIN), SCALE_MAX)
+            return
         if key == 'layer':
             v = min(max(v, 0.04), round(0.75 * noz, 3))
         else:
@@ -280,8 +343,8 @@ class QidiCalWizardBed:
                           "in the printer's web UI, then run the whole "
                           "thing over the bed centre instead of the purge "
                           "chute. [DRY=1] [TEMP=] [NOZZLE=] [LAYER=] "
-                          "[WIDTH=] [BLOCKS=] [POINTS=] pre-seed and skip "
-                          "their question.")
+                          "[WIDTH=] [BLOCKS=] [POINTS=] [COUNTS_PER_GF=] "
+                          "pre-seed and skip their question.")
 
     def cmd_CALIBRATE(self, gcmd):
         err_cls = type(gcmd.error("probe"))
@@ -297,6 +360,13 @@ class QidiCalWizardBed:
                                    else self.def_nozzle, 2))
             tgt = self._target_temp()
             self.state['temp'] = (tgt if tgt >= 150. else self.def_temp)
+            # The stock scale unless the command line gives one.
+            self.state['scale'] = self.stock_scale
+            cpg = gcmd.get_float('COUNTS_PER_GF', None, minval=SCALE_MIN,
+                                 maxval=SCALE_MAX)
+            if cpg is not None:
+                self.state['scale'] = cpg
+                self.seeded.add('scale')
             for key, param in (('temp', 'TEMP'), ('layer', 'LAYER'),
                                ('width', 'WIDTH')):
                 v = gcmd.get_float(param, None, above=0.)
@@ -352,6 +422,11 @@ class QidiCalWizardBed:
                 self._set_nozzle(round(val, 2), reseed=True)
             elif key in ('blocks', 'points'):
                 self.state[key] = int(val)
+            elif key == 'scale':
+                # A preset button on the scale screen: stay there to confirm.
+                self.state[key] = min(max(round(val, 2), SCALE_MIN), SCALE_MAX)
+                self._show('scale')
+                return
             else:
                 self.state[key] = val
             self._show(self._advance(KEY_SCREEN[key]))
@@ -359,10 +434,10 @@ class QidiCalWizardBed:
 
         adj = gcmd.get('ADJ', None)
         if adj is not None:
-            if adj not in ('layer', 'width', 'temp'):
+            if adj not in ('layer', 'width', 'temp', 'scale'):
                 raise gcmd.error("wizard: cannot adjust '%s'" % (adj,))
             self._adjust(adj, gcmd.get_float('BY', 0.))
-            self._show('temp' if adj == 'temp' else 'geom')
+            self._show(adj if adj in ('temp', 'scale') else 'geom')
             return
 
         done = gcmd.get('DONE', None)

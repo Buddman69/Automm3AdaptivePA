@@ -72,10 +72,19 @@ def main():
         ok &= check('a VO_ rename still resolves',
                     got == 'VO_MOVE_TO_TRASH' and err is None,
                     '%s %s' % (got, err))
+        got, err = resolve(cls, ['MOVE_TO_TRASH', 'G28'])
+        ok &= check('stock QIDI firmware resolves to MOVE_TO_TRASH',
+                    got == 'MOVE_TO_TRASH' and err is None,
+                    '%s %s' % (got, err))
+        got, err = resolve(cls, ['MOVE_TO_TRASH', 'VO_MOVE_TO_TRASH'])
+        ok &= check("Valve Oil's macro preferred over QIDI's",
+                    got == 'VO_MOVE_TO_TRASH' and err is None,
+                    '%s %s' % (got, err))
         got, err = resolve(cls, ['G28'])
-        ok &= check('neither name -> refused, naming both', err is not None
-                    and 'OPTIMIZED_MOVE_TO_TRASH' in err
-                    and 'VO_MOVE_TO_TRASH' in err, str(err))
+        ok &= check('no chute macro -> refused, naming all three',
+                    err is not None and 'OPTIMIZED_MOVE_TO_TRASH' in err
+                    and 'VO_MOVE_TO_TRASH' in err
+                    and ', MOVE_TO_TRASH' in err, str(err))
         src = inspect.getsource(mod)
         ok &= check('no hard-coded chute macro left',
                     '"OPTIMIZED_MOVE_TO_TRASH"' not in src)
