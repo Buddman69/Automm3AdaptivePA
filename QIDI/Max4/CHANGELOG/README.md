@@ -32,3 +32,8 @@ existing one, and anything a later port to another model needs to know.
   `qidi_step_queue.py` widens Klipper 0.14's step-generation window from
   0.45-0.70 s to 1.25-1.5 s, so a host stall doesn't empty the queue and slip
   the servos. Every calibration TEMP limit is now 370 °C.
+- [2026-12-08 — bed by default, per-run load-cell scale, one installer per firmware](2026-12-08-v1.4.0.md) —
+  `QIDI_CALIBRATE` asks where (bed recommended) and both wizards ask for the
+  load-cell scale before START; `COUNTS_PER_GF=` per run; stock firmware's
+  `MOVE_TO_TRASH`; `qidi_step_queue` only raises; QIDI-firmware and Valve Oil
+  installer builds.

@@ -1,9 +1,16 @@
 # QIDI automatic flow + pressure-advance calibration
 
-**My Reddit —** <https://www.reddit.com/user/Sport_Subject/>
+**This is free, and I build it in my own time.** If it has saved you an
+afternoon of test prints, any help means I can keep these free science
+experiments going:
 
-**Help me get things I need to make more things, anything helps :)**
-<https://www.amazon.com.au/hz/wishlist/ls/2ZFL750GMOMU1?ref_=wl_share>
+- **Amazon gift list** — <https://www.amazon.com.au/hz/wishlist/ls/2ZFL750GMOMU1?ref_=wl_share>
+- **Controllers wanted for teardown** — DualSense, DualSense Edge, Xbox Elite
+  Series 2 and Xbox Series X controllers, working or not. They are taken apart
+  for reverse engineering and do not come back, so dead or drifting ones are
+  perfect.
+- **Get in touch on Discord: `buddman69`** — about controllers, a bug, results
+  from your printer, or anything else. That is the quickest way to reach me.
 
 ---
 
@@ -19,10 +26,19 @@ Each model is its own complete, self-contained codebase — nothing is shared
 between them, deliberately, so a change made for one can never silently affect
 another:
 
-| Model | Status |
-|---|---|
-| **[QIDI/Max4](QIDI/Max4/)** | Built and verified on a QIDI X-Max 4. |
-| **[QIDI/Q2](QIDI/Q2/)** | Ported from the Max4 build as a starting point. **Not yet verified on a Q2** — see the status note at the top of that folder's README. |
+| Model | Build | Release | Status |
+|---|---|---|---|
+| **[QIDI/Max4](QIDI/Max4/)** | QIDI firmware `01.01.07.02` | `qidi-max4-v1.4.0-qidi-fw` | Built and verified on an X-Max 4. |
+| | Valve Oil `26.12.03.2` | `qidi-max4-v1.4.0-valve-oil` | Built and verified on an X-Max 4. |
+| **[QIDI/Q2](QIDI/Q2/)** | QIDI firmware `01.01.03.04` | `qidi-q2-v1.4.0-qidi-fw` | Pre-release. **Untested by me** — I have no Q2. |
+| | QIDI firmware `1.1.1` | `qidi-q2-v1.4.0-fw-1.1.1` | Pre-release. **Untested by me.** |
+| **[QIDI/Plus5](QIDI/Plus5/)** | QIDI firmware `01.01.02.02` | `qidi-plus5-v1.4.0-qidi-fw` | Pre-release. **Completely untested** — I do not own a Plus 5; ported from its firmware data. |
+| | Valve Oil `26.12.03.2` | `qidi-plus5-v1.4.0-valve-oil` | Pre-release. **Completely untested.** |
+
+Each release carries its own installer, built for that firmware. Within one
+model the calibration code is the same in every build; the build decides the
+installer's login defaults, which optional modules it installs, and what it
+checks before touching the printer.
 
 Open the model's own `README.md` for install instructions — everything from
 here down (updates, licence, support links) is common ground, not shared code.
@@ -32,6 +48,11 @@ here down (updates, licence, support links) is common ground, not shared code.
 Every build, for every model, is published on the
 [Releases page](https://github.com/Buddman69/Automm3AdaptivePA/releases) —
 installers, release notes, and version history all in one place.
+
+Releases before 1.4.0 have been taken off that page, so it only shows builds
+for current firmware. Their notes are kept in [Old Releases](Old%20Releases/),
+and their tags still exist, so the source of any old version is one click
+away.
 
 ## Updating
 
@@ -43,8 +64,10 @@ calibration wizard does, and it only ever installs files that live under
 land on the other's printer. See `qidi_update.py` in either model folder for
 exactly how.
 
-Releases are tagged `qidi-<model>-vX.Y.Z` (e.g. `qidi-max4-v1.1.0`) — one
-GitHub Release per tag is what makes it show up in the picker.
+Releases are tagged `qidi-<model>-vX.Y.Z-<build>` (e.g.
+`qidi-max4-v1.4.0-valve-oil`) — one GitHub Release per tag is what makes it
+show up in the picker. Two builds of one version contain the same code, so
+`QIDI_UPDATE` can install either; pick the one matching your firmware.
 
 **After any update, restart Klipper from the machine/power menu ("Restart
 Klipper"), not just `FIRMWARE_RESTART` from the console.** Klipper never
@@ -102,8 +125,8 @@ page](https://github.com/Buddman69/Automm3AdaptivePA/releases) (Windows), or
 Install section for detail.
 
 **Your printer's model doesn't appear in the `QIDI_UPDATE` picker** — no
-release has been tagged for it yet. Let me know (Reddit or the wishlist
-link at the top of this page) and I'll add it.
+release has been tagged for it yet. Message me on Discord (`buddman69`) and
+I'll look at adding it.
 
 **An update went wrong** — `QIDI_UPDATE ROLLBACK=1` restores the files from
 before the last install.

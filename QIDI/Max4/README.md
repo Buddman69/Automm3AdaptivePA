@@ -1,9 +1,16 @@
 # QIDI automatic flow + pressure-advance calibration
 
-**My Reddit —** <https://www.reddit.com/user/Sport_Subject/>
+**This is free, and I build it in my own time.** If it has saved you an
+afternoon of test prints, any help means I can keep these free science
+experiments going:
 
-**Help me get things I need to make more things, anything helps :)**
-<https://www.amazon.com.au/hz/wishlist/ls/2ZFL750GMOMU1?ref_=wl_share>
+- **Amazon gift list** — <https://www.amazon.com.au/hz/wishlist/ls/2ZFL750GMOMU1?ref_=wl_share>
+- **Controllers wanted for teardown** — DualSense, DualSense Edge, Xbox Elite
+  Series 2 and Xbox Series X controllers, working or not. They are taken apart
+  for reverse engineering and do not come back, so dead or drifting ones are
+  perfect.
+- **Get in touch on Discord: `buddman69`** — about controllers, a bug, results
+  from your printer, or anything else. That is the quickest way to reach me.
 
 ---
 
@@ -22,10 +29,21 @@ Built and verified on a **QIDI X-Max 4**.
 
 ### Windows — run the installer
 
-Download **`QIDI-Max4-Calibration-Installer.exe`** from the
-[Releases](https://github.com/Buddman69/Automm3AdaptivePA/releases) page and
-double-click it. Nothing else is needed: no Python, no SSH client, no
-terminal.
+There are **two builds**. Pick the one for the firmware your printer runs:
+
+| Your Max 4 runs | Release | Download |
+|---|---|---|
+| QIDI's own firmware, `01.01.07.02` | `qidi-max4-v1.4.0-qidi-fw` | `QIDI-Max4-Calibration-Installer-QIDI-FW-01.01.07.02.exe` |
+| [Valve Oil](https://github.com/thelegendtubaguy/Valve-Oil) `26.12.03.2` | `qidi-max4-v1.4.0-valve-oil` | `QIDI-Max4-Calibration-Installer-Valve-Oil.exe` |
+
+Both are on the
+[Releases](https://github.com/Buddman69/Automm3AdaptivePA/releases) page.
+**Never installed Valve Oil? Then it is QIDI's firmware.** The calibration
+itself is identical in both. The Valve Oil build adds the two modules that only
+do anything on Valve Oil (soft X/Y homing and the deeper step queue, below), and
+it refuses a printer without Valve Oil's Klipper before changing anything.
+
+Double-click it. Nothing else is needed: no Python, no SSH client, no terminal.
 
 (It is not in the repository itself — it is a ~15 MB binary rebuilt on every
 change, and committing it would bloat the history. The source it is built
@@ -55,7 +73,7 @@ after installing or updating Valve Oil, run the installer again. On Valve Oil
 this release also adds soft X/Y homing and re-home slip recovery; see
 [Soft X/Y homing](#soft-xy-homing-and-slip-recovery-valve-oil-only) below.
 
-To rebuild it from source: `.\build_exe.ps1`.
+To rebuild it from source: `.\build_exe.ps1 -Build qidi` or `.\build_exe.ps1 -Build valve-oil`.
 
 ### macOS, Linux, or from a terminal
 
@@ -98,9 +116,10 @@ tab**, which is the same page — and type into the console:
 QIDI_CALIBRATE
 ```
 
-A dialog appears and asks six questions: temperature, nozzle, layer height and
-line width, precision, how many flow points, and a final review. **Nothing heats
-or moves until you press START.**
+A dialog appears and asks, one screen at a time: **where to run it** (on the
+bed, recommended, or over the purge chute), temperature, nozzle, layer height
+and line width, precision, how many flow points, **the load-cell scale**, and a
+final review. **Nothing heats or moves until you press START.**
 
 The temperature screen **starts from whatever the printer already has set** and
 steps from there in ±1, ±5 and ±20 °C, up to 370 °C. So the normal flow is: set your filament's
@@ -113,6 +132,19 @@ from the defaults for whichever nozzle you pick. (Fluidd's dialogs have no text
 box — every value is a button — which is why they are steppers rather than
 fields.)
 
+**Where.** The bed is the default and the recommended choice: purged plastic
+builds up in the chute during a run and ends up pressing on the nozzle, which is
+the very thing being measured. The bed is lowered clear first and nothing is
+printed on it. The chute is still there if you want it.
+
+**The load-cell scale** is the last question before the review. It starts at
+this build's stock value, **182.96 counts/gf**, and steps in ±0.1, ±1 and ±10.
+If you have measured your own cell (see
+[Calibrating counts per gram](#calibrating-counts-per-gram)), enter it here; if
+`printer.cfg` already holds a different value, a button offers it. **Leave it at
+the stock value unless you have measured yours.** The value is used for that run
+only — every force reading and the 1650 gf abort use it.
+
 ### Or type it directly
 
 The wizard is a convenience, not the only route. Everything it asks can be given
@@ -120,7 +152,8 @@ on the command line, and anything pre-seeded skips its question:
 
 ```gcode
 QIDI_CALIBRATE LAYER=0.18 WIDTH=0.65
-QIDI_AUTO_CALIBRATE TEMP=265 BLOCKS=20 POINTS=7
+QIDI_CALIBRATE LOCATION=CHUTE COUNTS_PER_GF=190.5
+QIDI_AUTO_CALIBRATE_BED TEMP=265 BLOCKS=20 POINTS=7
 ```
 
 ### What it does
@@ -155,25 +188,17 @@ shutdown, and that sag sets hard on the tip. 170 °C is below where the melt flo
 freely but while a bead is still soft enough to scrape off. Wiping hot smears it;
 wiping cold will not shift it.
 
-### Purge chute filling up?
+### Bed or purge chute
 
-Some filaments don't clear the chute reliably and it fills before a run
-finishes. `QIDI_CALIBRATE_BED` runs the same calibration instead, positioned
-at bed-centre with the bed lowered out of the way, so nothing lands in the
-chute - same six-question dialog as `QIDI_CALIBRATE`, nothing heats or moves
-until you press START:
+`QIDI_CALIBRATE` asks; the bed is the default. Underneath, the bed runs
+`QIDI_AUTO_CALIBRATE_BED` and the chute runs `QIDI_AUTO_CALIBRATE` — the same
+measurements and the same output, only where the nozzle sits differs.
+
+`QIDI_CALIBRATE_BED` is the same dialog without the where question:
 
 ```gcode
 QIDI_CALIBRATE_BED
 ```
-
-Or skip the dialog and type it directly, same as `QIDI_AUTO_CALIBRATE`:
-
-```gcode
-QIDI_AUTO_CALIBRATE_BED
-```
-
-Same parameters as the chute versions above.
 
 ### Options
 
@@ -185,12 +210,14 @@ Same parameters as the chute versions above.
 | `AMP=` | 0.5 | Square-wave amplitude as a fraction of v_E |
 | `POINTS=` | 5 | Number of flow points |
 | `LAYER=` `WIDTH=` | from config | Line geometry the table is built for |
+| `COUNTS_PER_GF=` | 182.96 | Load-cell scale for this run only |
+| `LOCATION=` | `BED` | `BED` or `CHUTE` — `QIDI_CALIBRATE` only |
 | `SKIP_FLOW=1` | – | Reuse the last max-flow result, measure PA only |
 | `HOME=` | auto | `1` homes even if already homed, `0` skips it |
 
-`DRY`, `TEMP`, `BLOCKS`, `POINTS`, `LAYER` and `WIDTH` work on both
-`QIDI_CALIBRATE` and `QIDI_AUTO_CALIBRATE`. `AMP`, `SKIP_FLOW` and `HOME` are
-`QIDI_AUTO_CALIBRATE` only.
+`DRY`, `TEMP`, `BLOCKS`, `POINTS`, `LAYER`, `WIDTH` and `COUNTS_PER_GF` work
+on `QIDI_CALIBRATE` and on both `QIDI_AUTO_CALIBRATE` commands. `AMP`,
+`SKIP_FLOW` and `HOME` are `QIDI_AUTO_CALIBRATE` only.
 
 **On `BLOCKS`:** precision comes from transition count and it averages down
 cleanly. At `BLOCKS=3` two runs were 21% apart; at `BLOCKS=12` four runs had a
@@ -241,9 +268,13 @@ To measure it:
 5. Fit counts against gf. Use the **loaded** points only; an unloaded zero taken
    minutes earlier will drag the fit, because the baseline wanders 1–1.6 gf/min.
 
-Put the result in `printer.cfg`, in **both** sections — they each abort on force
-independently, and a value in only one of them leaves the other running on the
-default:
+**For one run**, enter it on the wizard's load-cell scale screen; it is used for
+that run and nothing is saved.
+
+**To make it the default**, put it in `printer.cfg`, in **all four** sections —
+each stage aborts on force independently, and a value in only some of them
+leaves the others running on the stock figure. The wizard then offers it as a
+button:
 
 ```ini
 [qidi_flow_ramp]
@@ -251,6 +282,12 @@ counts_per_gf: 182.96      # <- yours
 
 [qidi_pa_measure]
 counts_per_gf: 182.96      # <- the same number
+
+[qidi_flow_bed_search]
+counts_per_gf: 182.96
+
+[qidi_pa_bed_measure]
+counts_per_gf: 182.96
 ```
 
 Everything is differential — the code always compares against a fresh tare, never
@@ -282,7 +319,7 @@ and choose **Dry run** on the last screen — or run `QIDI_CALIBRATE DRY=1`, whi
 makes the dry run the default button. Either prints the plan and heats nothing.
 
 Only then run it for real — **watched, with the machine in front of you**, with
-filament loaded and the purge chute clear.
+filament loaded and the bed clear (or the purge chute, if you chose it).
 
 ---
 
@@ -327,7 +364,7 @@ or line width means regenerating it.
 
 ## Safety
 
-- First run of anything that heats or moves is **watched, over the purge chute,
+- First run of anything that heats or moves is **watched, over the bed or chute,
   with you at the machine**.
 - Aborts are **magnitude** comparisons. Melt pressure reads *negative* — it pushes
   the hotend down, opposite to a bed press — and an early version compared a
@@ -377,8 +414,8 @@ executable at all if you would rather.
 
 ## Troubleshooting
 
-**Purge chute fills up / gets blobby before a run finishes** — use
-`QIDI_CALIBRATE_BED` instead. See "Purge chute filling up?" above.
+**Purge chute fills up / gets blobby before a run finishes** — run it on the
+bed, the default. See "Bed or purge chute" above.
 
 **Run aborts citing force variance / possible slip** — this is the
 deliberate slip-detection safety abort (see Safety above), not a bug.
@@ -398,7 +435,7 @@ calibration temperature matches the filament.
 
 ## Soft X/Y homing and slip recovery (Valve Oil only)
 
-`qidi_home.py`, section `[qidi_home]`, installed with everything else. **It
+`qidi_home.py`, section `[qidi_home]`, in the **Valve Oil build** only. **It
 only does anything on a Max 4 running
 [Valve Oil](https://github.com/thelegendtubaguy/Valve-Oil)** with QIDI's closed-loop X/Y
 servos. Without Valve Oil's homing it hooks nothing, and homing is exactly as
@@ -477,8 +514,8 @@ Design notes and every measurement behind it: [HOMING_DESIGN.md](HOMING_DESIGN.m
 
 ## Deeper step queue (Valve Oil's Klipper)
 
-`qidi_step_queue.py`, section `[qidi_step_queue]`, installed with everything
-else.
+`qidi_step_queue.py`, section `[qidi_step_queue]`, in the **Valve Oil build**
+only.
 
 **The problem.** Valve Oil's Klipper is Klipper 0.14, which generates motor
 steps only **0.45-0.70 s** ahead of the print. QIDI's older Klipper generates
@@ -492,6 +529,11 @@ doesn't edit any Valve Oil file. Valve Oil refuses to start its own Klipper if
 any of its files change, so it sets the two values in memory instead. Steps
 are still only generated for moves already planned, so pressure-advance
 changes still land on the right moves. On QIDI's Klipper it does nothing.
+
+**Valve Oil now does this itself.** From 26.11.30.1 it sets the window to
+1.95-2.20 s, deeper than this module's. The module only ever *raises* the
+window, so on current Valve Oil it reports the window and leaves it alone; it
+stays for anyone on an older Valve Oil.
 
 `QIDI_STEP_QUEUE` reports the window in effect. `low:` and `high:` under
 `[qidi_step_queue]` change it.

@@ -1,9 +1,16 @@
 # QIDI Q2 — automatic flow + pressure-advance calibration
 
-**My Reddit —** <https://www.reddit.com/user/Sport_Subject/>
+**This is free, and I build it in my own time.** If it has saved you an
+afternoon of test prints, any help means I can keep these free science
+experiments going:
 
-**Help me get things I need to make more things, anything helps :)**
-<https://www.amazon.com.au/hz/wishlist/ls/2ZFL750GMOMU1?ref_=wl_share>
+- **Amazon gift list** — <https://www.amazon.com.au/hz/wishlist/ls/2ZFL750GMOMU1?ref_=wl_share>
+- **Controllers wanted for teardown** — DualSense, DualSense Edge, Xbox Elite
+  Series 2 and Xbox Series X controllers, working or not. They are taken apart
+  for reverse engineering and do not come back, so dead or drifting ones are
+  perfect.
+- **Get in touch on Discord: `buddman69`** — about controllers, a bug, results
+  from your printer, or anything else. That is the quickest way to reach me.
 
 ---
 
@@ -20,16 +27,22 @@
 > **First run watched, with your hand near the power switch.** Do the dry run
 > first — it heats nothing and moves nothing.
 >
-> ## ⚠ REQUIRES FIRMWARE `01.01.02.04` OR NEWER
+> ## Two builds — pick the one for your firmware
 >
-> Verified only against QIDI's `01.01.02.04` (2026-08-05) release and the
-> matching 2026-01 GitHub source. **Older firmware is not supported and there
-> is no plan to support it.** On at least one printer running `1.1.1`, the
-> load cell's driver exposes `read_origin_data` differently — the calibration
-> refuses to run rather than guess, with `flow_ramp: read_origin_data is not
-> callable` in the console. That refusal is the safety design working
-> correctly, not a crash; nothing was damaged. **Update the printer's
-> firmware to `01.01.02.04` or newer before installing.**
+> | Your Q2 runs | Release | Download |
+> |---|---|---|
+> | QIDI firmware `01.01.03.04` (or `01.01.02.04` and newer) | `qidi-q2-v1.4.0-qidi-fw` | `QIDI-Q2-Calibration-Installer-QIDI-FW-01.01.03.04.exe` |
+> | QIDI firmware `1.1.1` | `qidi-q2-v1.4.0-fw-1.1.1` | `QIDI-Q2-Calibration-Installer-QIDI-FW-1.1.1.exe` |
+>
+> Both are **pre-releases, untested by me** — I do not have a Q2 to run them on.
+>
+> **On 1.1.1** the load cell's driver has no `read_origin_data()`, which every
+> earlier version needed, so runs stopped at once with
+> `flow_ramp: read_origin_data is not callable`. This version reads the cell
+> through the raw path the PA stage already used (`query_cs1237_read`, the
+> median of three replies so a torn one is outvoted) wherever that call is
+> missing. The modules are the same in both builds; the 1.1.1 installer only
+> differs in its login (`mks`, see Install).
 
 ---
 
@@ -37,14 +50,15 @@
 
 The toolhead is the same. The machine around it is not.
 
-Verified against QIDI's 2026-01 GitHub release **and** the current
-`01.01.02.04` (2026-08-05) firmware package — the values below are identical in
-both, so they are stable across releases:
+Verified against QIDI's 2026-01 GitHub release **and** the `01.01.02.04`
+(2026-08-05) firmware package, and re-checked on 2026-12-08 against `1.1.1` and
+the current `01.01.03.04`: park, wiper, bed, chute macro and `max_temp` (375)
+are unchanged in all of them.
 
 | | Q2 | X-Max 4 |
 |---|---|---|
 | `[probe_air]` | `c_sensor`, `THR:PB3`/`PB4`, `voltage 4.95`, `delta_v 0.08` | **identical** |
-| Extruder | `rotation_distance 53.7`, `gear_ratio 1517:170` | **identical** |
+| Extruder | `gear_ratio 1517:170`; `rotation_distance 53.7`, **53 from `01.01.03.04`** | `53.7`, `1517:170` |
 | Extrusion guards | 5000 / 500 / 1000 — all disabled | **identical** |
 | Toolhead firmware | `THR_02.02.01.08` | **byte-identical** |
 | **Nozzle** | **0.4** | 0.6 |
@@ -65,7 +79,7 @@ comments only, because Klipper refuses to start on an option no module reads.
 
 ## Install
 
-Download **`QIDI-Q2-Calibration-Installer.exe`** from the
+Download the installer for your firmware (table at the top) from the
 [Releases](https://github.com/Buddman69/Automm3AdaptivePA/releases) page and
 double-click it. Nothing else is needed: no Python, no SSH client, no
 terminal.
@@ -77,9 +91,14 @@ from is everything else in this folder.)
 It carries the Q2 settings; the X-Max 4 installer does not, and the two are
 not interchangeable.
 
-It finds the printer on your network, asks for the login (defaults `qidi` /
-`qiditech`), copies the modules, installs `qidi_calibration_q2.cfg` and adds one
-`[include]` line to `printer.cfg`. No Python, no SSH client, no terminal.
+It finds the printer on your network, asks for the login, copies the modules,
+installs `qidi_calibration_q2.cfg` and adds one `[include]` line to
+`printer.cfg`. The login defaults:
+
+| Build | user | password |
+|---|---|---|
+| `01.01.03.04` | `qidi` | `qiditech` |
+| `1.1.1` | `mks` | `makerbase` — **not confirmed on a Q2.** If it is refused, use the password you log in with. |
 
 From a terminal instead:
 
@@ -108,6 +127,11 @@ from ~208 mid-range to ~200 at the top, and the abort lives at the top.
 Configuring low makes the abort fire early, which is the safe direction.
 Configuring high makes it fire late.
 
+**You can also enter it per run.** The calibration wizard asks for the scale on
+its last screen before the review, starting at 201 and stepping in ±0.1, ±1 and
+±10. A value in `qidi_calibration_q2.cfg` that differs from 201 is offered as a
+button. What you pick there is used for that run only.
+
 If you leave it at the shipped 201 and your cell is really 205, the 1650 gf
 abort fires at about 1618 gf — early, harmless. The dangerous direction is a
 cell reading *lower* than configured.
@@ -123,8 +147,10 @@ OrcaSlicer's Device tab, which is the same page.
 QIDI_CALIBRATE DRY=1
 ```
 
-Click through, and the dry run prints the plan without heating. Then the real
-thing, watched:
+The dialog asks **where to run it** first — on the bed (the default, and
+recommended) or over the purge chute — then temperature, nozzle, geometry,
+precision, flow points and the load-cell scale. Click through, and the dry run
+prints the plan without heating. Then the real thing, watched:
 
 ```gcode
 QIDI_CALIBRATE
@@ -133,25 +159,18 @@ QIDI_CALIBRATE
 See "Updating" and "Troubleshooting" below for what to do after an update,
 and for what to check if a run behaves oddly.
 
-### Filament filling the purge chute instead of clearing it?
+### Bed or purge chute
 
-Some filaments don't clear the chute reliably — they fill it instead. For
-those, use the bed routine: the same calibration, run over the centre of the
-bed with the bed lowered clear of the nozzle, so there's nothing to clog.
+The bed is the default because purged plastic builds up in the chute during a
+run and ends up pressing on the nozzle — the load cell that does the measuring.
+On the bed, the bed is lowered clear first (to Z200 on the Q2) and nothing is
+printed on it. Underneath, the bed runs `QIDI_AUTO_CALIBRATE_BED` and the chute
+`QIDI_AUTO_CALIBRATE`: same measurements, same output.
 
-```gcode
-QIDI_CALIBRATE_BED DRY=1
-```
-
-Same six-question dialog as `QIDI_CALIBRATE`, same buttons-only Fluidd
-constraint, same typed-parameter workaround (see Troubleshooting). The
-non-dialog command it runs underneath, if you'd rather script it directly, is
-`QIDI_AUTO_CALIBRATE_BED` — same parameters as `QIDI_AUTO_CALIBRATE`. Same
-measurements, same output, just measured over the lowered bed instead of the
-chute. First run `QIDI_BED_PREPARE` on its own (motion only, no heat) to
-prove the bed drop before trusting the rest of the chain. See
-`CHANGELOG/2026-09-22-bed-routine.md` and `CHANGELOG/2026-09-23-bed-wizard.md`
-for the detail.
+`QIDI_CALIBRATE_BED` is the same dialog without the where question, and
+`QIDI_CALIBRATE LOCATION=CHUTE` skips it the other way. First time on the bed,
+run `QIDI_BED_PREPARE` on its own (motion only, no heat) to see the bed drop
+before trusting the rest of the chain. See `CHANGELOG/2026-09-22-bed-routine.md`.
 
 ---
 
@@ -224,13 +243,11 @@ personal and noncommercial use; commercial use requires a paid annual licence.
 
 ## Troubleshooting
 
-**Console shows `flow_ramp: read_origin_data is not callable`** — your
-firmware is older than `01.01.02.04` (see the warning box at the top). Older
-firmware exposes the load cell's read call differently, and the calibration
-refuses to guess at an unfamiliar driver rather than run blind. Nothing heats
-or moves when it hits this check — it's the safety design working, not a
-crash. Update the printer's firmware and try again; older firmware is not
-currently supported.
+**Console shows `flow_ramp: read_origin_data is not callable`** — you are on
+firmware 1.1.1 with a version older than 1.4.0. 1.4.0 reads the load cell
+another way where that call is missing: install the `fw-1.1.1` build (table at
+the top). If it still appears on 1.4.0, the driver offers neither read path -
+please send the console output.
 
 **Want to type numbers instead of clicking through the dialog** — Fluidd's
 prompts are buttons only; there's no text-input verb a Klipper macro can use,
@@ -239,7 +256,7 @@ equivalent is typing values as parameters on the command itself, which skips
 straight to the review screen with nothing left to click but START:
 
 ```gcode
-QIDI_CALIBRATE TEMP=275 NOZZLE=0.4 LAYER=0.20 WIDTH=0.42 BLOCKS=12 POINTS=5
+QIDI_CALIBRATE LOCATION=BED TEMP=275 NOZZLE=0.4 LAYER=0.20 WIDTH=0.42 BLOCKS=12 POINTS=5 COUNTS_PER_GF=201
 ```
 
 Any parameter you omit still shows up as a normal dialog screen. Giving

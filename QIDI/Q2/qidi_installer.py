@@ -110,7 +110,6 @@ if VARIANT in ("qidi", "fw-1.1.1"):
 KNOWN = ALL_CORE + DIAG
 OWNER_MARKER = "Copyright (C) 2026  Budd"
 
-REDDIT_URL = "https://www.reddit.com/user/Sport_Subject/"
 WISHLIST_URL = ("https://www.amazon.com.au/hz/wishlist/ls/"
                 "2ZFL750GMOMU1?ref_=wl_share")
 
@@ -365,11 +364,16 @@ def finish(ok):
    You do not need this window again.""")
     rule("-")
     print()
-    print(" My Reddit")
-    print("   " + REDDIT_URL)
+    print(' This is free, and I build it in my own time. Any help keeps these')
+    print(' free science experiments going:')
     print()
-    print(" Help me get things I need to make more things, anything helps :)")
-    print("   " + WISHLIST_URL)
+    print('   Amazon gift list')
+    print("     " + WISHLIST_URL)
+    print()
+    print('   Wanted for teardown: DualSense, DualSense Edge, Xbox Elite')
+    print('   Series 2 and Xbox Series X controllers - working or not.')
+    print()
+    print('   Discord: buddman69 - get in touch there.')
     rule()
 
 

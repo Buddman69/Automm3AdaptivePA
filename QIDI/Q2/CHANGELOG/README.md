@@ -40,3 +40,8 @@ using this machine's own measured values rather than copying the X-Max 4's.
 - [2026-11-20 — the .cfg no longer stops Klipper starting](2026-11-20-cfg-options.md) —
   `park_x` and the wipe offsets were set as options that no module reads, so
   Klipper refused to start. Now comments, plus `tests/test_cfg_options.py`.
+- [2026-12-08 — firmware 1.1.1, 370 °C, bed by default, per-run scale](2026-12-08-v1.4.0.md) —
+  the force stages and `QIDI_CS_READ` read the raw path where 1.1.1 has no
+  `read_origin_data()`; TEMP up to 370 °C; `QIDI_CALIBRATE` asks where (bed
+  recommended) and both wizards ask for the load-cell scale; a 1.1.1
+  installer build.

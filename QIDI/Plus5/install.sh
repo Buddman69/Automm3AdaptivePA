@@ -242,11 +242,16 @@ cat <<'DONE'
 
 --------------------------------------------------------------
 
- My Reddit
-   https://www.reddit.com/user/Sport_Subject/
+ This is free, and I build it in my own time. Any help keeps these
+ free science experiments going:
 
- Help me get things I need to make more things, anything helps :)
-   https://www.amazon.com.au/hz/wishlist/ls/2ZFL750GMOMU1?ref_=wl_share
+   Amazon gift list
+     https://www.amazon.com.au/hz/wishlist/ls/2ZFL750GMOMU1?ref_=wl_share
+
+   Wanted for teardown: DualSense, DualSense Edge, Xbox Elite
+   Series 2 and Xbox Series X controllers - working or not.
+
+   Discord: buddman69 - get in touch there.
 
 ==============================================================
 DONE
