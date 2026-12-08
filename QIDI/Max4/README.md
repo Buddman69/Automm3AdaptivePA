@@ -116,10 +116,15 @@ tab**, which is the same page — and type into the console:
 QIDI_CALIBRATE
 ```
 
-A dialog appears and asks, one screen at a time: **where to run it** (on the
-bed, recommended, or over the purge chute), temperature, nozzle, layer height
+A dialog appears and asks, one screen at a time: **where to run it** (the
+middle of the bed, the default and recommended, or over the purge chute),
+temperature, nozzle, layer height
 and line width, precision, how many flow points, **the load-cell scale**, and a
 final review. **Nothing heats or moves until you press START.**
+
+**On Valve Oil 26.12.06 and later** the printer's address opens Valve Oil UI,
+which cannot show these dialogs. Use Fluidd instead, at
+`http://<printer-ip>/fluidd/`.
 
 The temperature screen **starts from whatever the printer already has set** and
 steps from there in ±1, ±5 and ±20 °C, up to 370 °C. So the normal flow is: set your filament's
@@ -132,18 +137,20 @@ from the defaults for whichever nozzle you pick. (Fluidd's dialogs have no text
 box — every value is a button — which is why they are steppers rather than
 fields.)
 
-**Where.** The bed is the default and the recommended choice: purged plastic
-builds up in the chute during a run and ends up pressing on the nozzle, which is
-the very thing being measured. The bed is lowered clear first and nothing is
-printed on it. The chute is still there if you want it.
+**Where. Run it in the middle of the bed: the default, and the recommended
+way.** Over the purge chute the measurement cannot be done properly: it leaves
+a slight blob on the end of the nozzle, and that blob puts an error into the
+force reading. The extrusion amounts cannot be reduced to stop the blob; they
+are what the measurement needs. At bed centre the bed is lowered clear first
+and nothing is printed on it. The chute option is still there, but expect
+less accurate numbers from it.
 
 **The load-cell scale** is the last question before the review. It starts at
-this build's stock value, **182.96 counts/gf**, and steps in ±0.1, ±1 and ±10.
-If you have measured your own cell (see
-[Calibrating counts per gram](#calibrating-counts-per-gram)), enter it here; if
-`printer.cfg` already holds a different value, a button offers it. **Leave it at
-the stock value unless you have measured yours.** The value is used for that run
-only — every force reading and the 1650 gf abort use it.
+this build's stock value, **182.96 counts/gf**. **Leave it there and press *Use
+this*.** Changing it is a last resort: see
+[Counts per gram (last resort)](#counts-per-gram-last-resort). If `printer.cfg` holds a
+different value, a button offers it. Whatever is picked is used for that run
+only, for every force reading and the 1650 gf abort.
 
 ### Or type it directly
 
@@ -152,7 +159,7 @@ on the command line, and anything pre-seeded skips its question:
 
 ```gcode
 QIDI_CALIBRATE LAYER=0.18 WIDTH=0.65
-QIDI_CALIBRATE LOCATION=CHUTE COUNTS_PER_GF=190.5
+QIDI_CALIBRATE TEMP=265 POINTS=7
 QIDI_AUTO_CALIBRATE_BED TEMP=265 BLOCKS=20 POINTS=7
 ```
 
@@ -190,7 +197,10 @@ wiping cold will not shift it.
 
 ### Bed or purge chute
 
-`QIDI_CALIBRATE` asks; the bed is the default. Underneath, the bed runs
+`QIDI_CALIBRATE` asks; the middle of the bed is the default and the
+recommended choice. The chute leaves a slight blob on the end of the nozzle
+that puts an error into the reading, and the extrusion amounts can't be cut to
+avoid it (see **Where** above). Underneath, the bed runs
 `QIDI_AUTO_CALIBRATE_BED` and the chute runs `QIDI_AUTO_CALIBRATE` — the same
 measurements and the same output, only where the nozzle sits differs.
 
@@ -210,7 +220,7 @@ QIDI_CALIBRATE_BED
 | `AMP=` | 0.5 | Square-wave amplitude as a fraction of v_E |
 | `POINTS=` | 5 | Number of flow points |
 | `LAYER=` `WIDTH=` | from config | Line geometry the table is built for |
-| `COUNTS_PER_GF=` | 182.96 | Load-cell scale for this run only |
+| `COUNTS_PER_GF=` | 182.96 | Load-cell scale for this run only. Last resort: leave it out |
 | `LOCATION=` | `BED` | `BED` or `CHUTE` — `QIDI_CALIBRATE` only |
 | `SKIP_FLOW=1` | – | Reuse the last max-flow result, measure PA only |
 | `HOME=` | auto | `1` homes even if already homed, `0` skips it |
@@ -234,12 +244,18 @@ larger amplitude is the more honest measurement.
 
 ## Before you calibrate — read this
 
-### Calibrating counts per gram
+### Counts per gram (last resort)
 
-The load cell reports **counts**. Converting to grams-force needs a scale factor
-that is specific to your cell, its mount and its preload. The shipped default is
-**182.96 counts/gf**, measured on one X-Max 4. **It is not a constant of the
-design.**
+**Leave this at the shipped value.** Measuring your own counts per gram is a
+last resort: only when a run's numbers are still implausible after everything
+in Troubleshooting checks out (filament, temperature, `LAYER`/`WIDTH`/`NOZZLE`,
+the run done on the bed, and the `QIDI_CS_READ` press test).
+
+The load cell reports **counts**. Converting to grams-force needs a scale
+factor. The shipped **182.96 counts/gf** was measured on one X-Max 4
+against a scale, linear to 0.09% over 614–2175 gf. Cells do vary, so it is not a constant of the
+design, but a home measurement is easy to get wrong (see step 3 below), and a
+wrong figure skews every force reading and the abort with it.
 
 Homing checks that the cell *responds*. Nothing checks that it is *scaled*: a
 cell reading 2× would home perfectly and then make every force number, and the
@@ -309,7 +325,7 @@ nothing below is safe.
 them and defaults to yes; `install.sh` needs `--diagnostics`. If the command is
 not found, that is why.)
 
-Then measure counts/gf for your machine, as above. Then:
+Leave the load-cell scale at its stock value (see [Counts per gram (last resort)](#counts-per-gram-last-resort)). Then:
 
 ```gcode
 QIDI_CALIBRATE
@@ -414,8 +430,10 @@ executable at all if you would rather.
 
 ## Troubleshooting
 
-**Purge chute fills up / gets blobby before a run finishes** — run it on the
-bed, the default. See "Bed or purge chute" above.
+**Purge chute fills up / gets blobby, or chute numbers look off** — run it in
+the middle of the bed, the default. Over the chute a slight blob on the end of
+the nozzle skews the force reading, and the extrusion amounts cannot be cut to
+prevent it. See "Bed or purge chute" above.
 
 **Run aborts citing force variance / possible slip** — this is the
 deliberate slip-detection safety abort (see Safety above), not a bug.
@@ -426,10 +444,11 @@ gear isn't slipping, and the nozzle isn't partially clogged.
 once without touching the nozzle, once pressing it by hand. The two should
 differ by **at least 500 gf**. If they don't, stop - see "First run" above.
 
-**PA / max-flow numbers look implausible** — check `counts_per_gf` is
-calibrated for your machine (see "Calibrating counts per gram" above), that
-`LAYER`/`WIDTH`/`NOZZLE` match what you actually slice with, and that the
-calibration temperature matches the filament.
+**PA / max-flow numbers look implausible** — check that `LAYER`/`WIDTH`/`NOZZLE`
+match what you actually slice with, that the calibration temperature matches
+the filament, and that it ran in the middle of the bed rather than over the
+chute. Only if all of that is right, consider the load-cell scale. That is a
+last resort: see [Counts per gram (last resort)](#counts-per-gram-last-resort).
 
 ---
 
@@ -482,6 +501,10 @@ Because it homes exactly the way the print started, the recovered origin
 matches the one the print began on, to within a few hundredths of a mm. Up to
 3 recoveries per print; after that, or if anything fails, Valve Oil's monitor
 pauses the print as normal.
+
+**Resume after a slip pause homes too.** From Valve Oil 26.11.30.1, pressing
+Resume on a print the monitor paused for a slip runs `G28 X Y` first, and that
+home runs the taps like any other.
 
 ### Turning it on, checking it, turning it off
 

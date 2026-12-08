@@ -43,6 +43,20 @@ checks before touching the printer.
 Open the model's own `README.md` for install instructions — everything from
 here down (updates, licence, support links) is common ground, not shared code.
 
+**On every printer:**
+
+- **Run it in the middle of the bed.** That is the default and the recommended
+  way. Over the purge chute the measurement cannot be done properly: it leaves
+  a slight blob on the end of the nozzle, which puts an error into the force
+  reading, and the extrusion amounts cannot be reduced to stop it because the
+  measurement needs them.
+- **Leave the load-cell scale (counts per gf) at the stock value.** The wizard
+  asks for it; press *Use this*. Measuring your own is a last resort, for when
+  results are still implausible after everything else checks out.
+- **On Valve Oil 26.12.06 and later**, run the wizard from Fluidd at
+  `http://<printer-ip>/fluidd/`. The printer's address now opens Valve Oil UI,
+  which cannot show the wizard's dialogs.
+
 ## Releases
 
 Every build, for every model, is published on the

@@ -114,27 +114,29 @@ It picks up the `.cfg` sitting beside it automatically.
 
 ---
 
-## The one number you must measure yourself
+## The load-cell scale - leave it at stock
 
 `counts_per_gf` in `qidi_calibration_q2.cfg` is set to **201**, measured on one
-Q2 across 15 points from 8.5 gf to 2063 gf. **It is not a constant of the
-design** — the X-Max 4 cell measured **182.96**, an 11% difference between two
-machines of the same family.
+Q2 across 15 points from 8.5 gf to 2063 gf. **Leave it there.** Measuring your
+own is a last resort: only when a run's numbers are still implausible after
+everything in Troubleshooting checks out. Cells do vary (the X-Max 4's
+measured 182.96, 11% apart), but a home measurement is easy to get wrong, and a
+wrong figure skews every force reading and the abort with it.
 
 QIDI has disabled every extrusion guard Klipper provides, so the force abort is
-the only overload protection this printer has, and it means nothing numerically
-until this figure is right for *your* cell. Measure it as the main README
-describes, and set it in **both** sections — they abort independently.
+the only overload protection this printer has, and it depends on this figure.
+If you do measure it, use the main README's method and set it in **both**
+sections — they abort independently.
 
 **Why 201 and not the 205 a full-range fit gives:** the measured slope drifts
 from ~208 mid-range to ~200 at the top, and the abort lives at the top.
 Configuring low makes the abort fire early, which is the safe direction.
 Configuring high makes it fire late.
 
-**You can also enter it per run.** The calibration wizard asks for the scale on
-its last screen before the review, starting at 201 and stepping in ±0.1, ±1 and
-±10. A value in `qidi_calibration_q2.cfg` that differs from 201 is offered as a
-button. What you pick there is used for that run only.
+**The wizard asks for it too**, on its last screen before the review, starting
+at 201. Leave it there and press *Use this*. A value in
+`qidi_calibration_q2.cfg` that differs from 201 is offered as a button.
+Whatever is picked is used for that run only.
 
 If you leave it at the shipped 201 and your cell is really 205, the 1650 gf
 abort fires at about 1618 gf — early, harmless. The dangerous direction is a
@@ -151,8 +153,8 @@ OrcaSlicer's Device tab, which is the same page.
 QIDI_CALIBRATE DRY=1
 ```
 
-The dialog asks **where to run it** first — on the bed (the default, and
-recommended) or over the purge chute — then temperature, nozzle, geometry,
+The dialog asks **where to run it** first — the middle of the bed (the default,
+and recommended) or over the purge chute — then temperature, nozzle, geometry,
 precision, flow points and the load-cell scale. Click through, and the dry run
 prints the plan without heating. Then the real thing, watched:
 
@@ -165,10 +167,12 @@ and for what to check if a run behaves oddly.
 
 ### Bed or purge chute
 
-The bed is the default because purged plastic builds up in the chute during a
-run and ends up pressing on the nozzle — the load cell that does the measuring.
-On the bed, the bed is lowered clear first (to Z200 on the Q2) and nothing is
-printed on it. Underneath, the bed runs `QIDI_AUTO_CALIBRATE_BED` and the chute
+**Run it in the middle of the bed: the default, and the recommended way.**
+Over the purge chute the measurement cannot be done properly: it leaves a
+slight blob on the end of the nozzle, and that blob puts an error into the
+force reading. The extrusion amounts cannot be reduced to stop the blob; they
+are what the measurement needs. At bed centre the bed is lowered clear first
+(to Z200 on the Q2) and nothing is printed on it. Underneath, the bed runs `QIDI_AUTO_CALIBRATE_BED` and the chute
 `QIDI_AUTO_CALIBRATE`: same measurements, same output.
 
 `QIDI_CALIBRATE_BED` is the same dialog without the where question, and
@@ -260,7 +264,7 @@ equivalent is typing values as parameters on the command itself, which skips
 straight to the review screen with nothing left to click but START:
 
 ```gcode
-QIDI_CALIBRATE LOCATION=BED TEMP=275 NOZZLE=0.4 LAYER=0.20 WIDTH=0.42 BLOCKS=12 POINTS=5 COUNTS_PER_GF=201
+QIDI_CALIBRATE LOCATION=BED TEMP=275 NOZZLE=0.4 LAYER=0.20 WIDTH=0.42 BLOCKS=12 POINTS=5
 ```
 
 Any parameter you omit still shows up as a normal dialog screen. Giving
@@ -273,9 +277,10 @@ it. Same parameters work on `QIDI_CALIBRATE_BED`.
 `QIDI_UPDATE` once more, power cycle (not `FIRMWARE_RESTART`), then run it a
 second time.
 
-**Purge chute fills up / gets blobby before a run finishes** — use
-`QIDI_CALIBRATE_BED` instead; see "Filament filling the purge chute instead
-of clearing it?" above.
+**Purge chute fills up / gets blobby, or chute numbers look off** — run it in
+the middle of the bed (`QIDI_CALIBRATE_BED`). Over the chute a slight blob on
+the end of the nozzle skews the force reading, and the extrusion amounts cannot
+be cut to prevent it. See "Bed or purge chute" above.
 
 **Run aborts citing force variance / possible slip** — the deliberate
 slip-detection safety abort (`SAFETY.md`, rule 2), not a bug. Check the
@@ -287,9 +292,8 @@ without touching the nozzle, once pressing it by hand. The two readings
 should differ by at least 500 gf. If they don't, stop — something is wrong
 with the sensor path, not the calibration.
 
-**PA / max-flow numbers look implausible** — check `counts_per_gf` is
-calibrated for *your* cell, not just left at the shipped **201** (see "The
-one number you must measure yourself" above — that figure came from one
-specific Q2 and machines of the same family have measured 11% apart), that
-`LAYER`/`WIDTH`/`NOZZLE` match what you actually slice with, and that the
-calibration temperature matches the filament.
+**PA / max-flow numbers look implausible** — check that `LAYER`/`WIDTH`/`NOZZLE`
+match what you actually slice with, that the calibration temperature matches
+the filament, and that it ran in the middle of the bed rather than over the
+chute. Only if all of that is right, consider the load-cell scale. That is a
+last resort: see [The load-cell scale - leave it at stock](#the-load-cell-scale---leave-it-at-stock) above.
