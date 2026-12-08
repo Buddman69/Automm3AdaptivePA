@@ -347,18 +347,22 @@ def finish(ok):
       Press the nozzle by hand. The value must move. This proves
       the load cell is reachable before anything heats.
 
-   2. Measure counts-per-gram-force for THIS machine.
-      The shipped default, 182.96, was measured on one Max 4.
-      Every force and the 1650 gf abort depend on it, and it is
-      the ONLY overload protection the printer has. The wizard
-      asks for it just before START, starting at that value -
-      enter yours there. See README.md.
+   2. Leave the load-cell scale at its stock value.
+      The wizard asks for it just before START, starting at
+      182.96 (measured on one Max 4).
+      Press "Use this". Measuring your own is a last resort,
+      only if results are still implausible after everything
+      else checks out. See README.md.
 
    3. QIDI_CALIBRATE DRY=1
-      Type this into the printer's web console - either in a
-      browser at the printer's address, or OrcaSlicer's Device
-      tab, which is the same page. A dialog asks a few questions
-      (on the bed is the default) and heats nothing.
+      Type this into the printer's web console - a browser at
+      the printer's address, or OrcaSlicer's Device tab.
+      On Valve Oil 26.12.06 and later use Fluidd instead:
+      http://<printer-ip>/fluidd/
+      A dialog asks a few questions. Keep the default: the
+      middle of the bed. Over the chute a slight blob on the
+      nozzle skews the reading.
+      The dry run heats nothing.
 
    4. QIDI_CALIBRATE
       Watched, with the machine in front of you.

@@ -205,18 +205,19 @@ cat <<'DONE'
       the load cell is reachable before anything heats.
       (needs --diagnostics; skip if you did not install those)
 
-   2. Measure counts-per-gram-force for THIS machine.
-      The shipped default, 201, was measured on one Q2.
-      Every force and the 1650 gf abort depend on it, and it is
-      the ONLY overload protection the printer has. The wizard
-      asks for it just before START, starting at that value -
-      enter yours there. See README.md.
+   2. Leave the load-cell scale at its stock value.
+      The wizard asks for it just before START, starting at
+      201 (measured on one Q2).
+      Press "Use this". Measuring your own is a last resort,
+      only if results are still implausible after everything
+      else checks out. See README.md.
 
    3. QIDI_CALIBRATE
-      Type this into the printer's web console - either in a
-      browser at the printer's IP, or OrcaSlicer's Device tab,
-      which is the same page. A dialog asks a few questions
-      (on the bed is the default).
+      Type this into the printer's web console - a browser at
+      the printer's address, or OrcaSlicer's Device tab.
+      A dialog asks a few questions. Keep the default: the
+      middle of the bed. Over the chute a slight blob on the
+      nozzle skews the reading.
       Nothing heats or moves until you press START.
 
       Choose DRY RUN on the last screen the first time. It
