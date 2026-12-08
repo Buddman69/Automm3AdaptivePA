@@ -31,7 +31,7 @@ another:
 | **[QIDI/Max4](QIDI/Max4/)** | QIDI firmware `01.01.07.02` | `qidi-max4-v1.4.0-qidi-fw` | Built and verified on an X-Max 4. |
 | | Valve Oil `26.12.03.2` | `qidi-max4-v1.4.0-valve-oil` | Built and verified on an X-Max 4. |
 | **[QIDI/Q2](QIDI/Q2/)** | QIDI firmware `01.01.03.04` | `qidi-q2-v1.4.0-qidi-fw` | Pre-release. **Untested by me** — I have no Q2. |
-| | QIDI firmware `1.1.1` | `qidi-q2-v1.4.0-fw-1.1.1` | Pre-release. **Untested by me.** |
+| | QIDI firmware `1.1.1` | `qidi-q2-v1.0-qidi-fw-1.1.1` | Pre-release. **Untested by me.** |
 | **[QIDI/Plus5](QIDI/Plus5/)** | QIDI firmware `01.01.02.02` | `qidi-plus5-v1.4.0-qidi-fw` | Pre-release. **Completely untested** — I do not own a Plus 5; ported from its firmware data. |
 | | Valve Oil `26.12.03.2` | `qidi-plus5-v1.4.0-valve-oil` | Pre-release. **Completely untested.** |
 

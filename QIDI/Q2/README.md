@@ -31,8 +31,8 @@ experiments going:
 >
 > | Your Q2 runs | Release | Download |
 > |---|---|---|
-> | QIDI firmware `01.01.03.04` (or `01.01.02.04` and newer) | `qidi-q2-v1.4.0-qidi-fw` | `QIDI-Q2-Calibration-Installer-QIDI-FW-01.01.03.04.exe` |
-> | QIDI firmware `1.1.1` | `qidi-q2-v1.4.0-fw-1.1.1` | `QIDI-Q2-Calibration-Installer-QIDI-FW-1.1.1.exe` |
+> | QIDI firmware `01.01.03.04` (or `01.01.02.04` and newer) | `qidi-q2-v1.4.0-qidi-fw` | `QIDI-Q2-Calibration-Installer-QIDI-FW-01.01.03.04-v1.4.0.exe` |
+> | QIDI firmware `1.1.1` | `qidi-q2-v1.0-qidi-fw-1.1.1` | `QIDI-Q2-Calibration-Installer-QIDI-FW-1.1.1-v1.0.exe` |
 >
 > Both are **pre-releases, untested by me** — I do not have a Q2 to run them on.
 >
