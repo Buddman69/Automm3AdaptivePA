@@ -49,10 +49,10 @@ Every build, for every model, is published on the
 [Releases page](https://github.com/Buddman69/Automm3AdaptivePA/releases) —
 installers, release notes, and version history all in one place.
 
-Releases before 1.4.0 have been taken off that page, so it only shows builds
-for current firmware. Their notes are kept in [Old Releases](Old%20Releases/),
-and their tags still exist, so the source of any old version is one click
-away.
+From 1.4.0 each release is titled for the firmware it is built for, then our
+version - e.g. **Max 4 Valve Oil 26.12.03.2 v1.4.0**. Releases from before
+1.4.0 stay on that page for anyone on older firmware; their notes are also
+collected in [Old Releases](Old%20Releases/).
 
 ## Updating
 

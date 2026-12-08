@@ -1,8 +1,7 @@
 # Old releases
 
-Releases from before 1.4.0, taken off the Releases page on 2026-12-08 so it
-lists only builds for current firmware. These are their original notes,
-unchanged. The tags still exist: the source of any of them is
+Releases from before 1.4.0. They are still on the Releases page; these are
+their original notes, unchanged, collected in one place. The tags still exist: the source of any of them is
 `https://github.com/Buddman69/Automm3AdaptivePA/tree/<tag>`.
 
 - [qidi-max4-v1.1](qidi-max4-v1.1.md)

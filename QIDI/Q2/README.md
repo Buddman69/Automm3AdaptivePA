@@ -36,6 +36,10 @@ experiments going:
 >
 > Both are **pre-releases, untested by me** — I do not have a Q2 to run them on.
 >
+> In `QIDI_UPDATE` the 1.1.1 build is listed as `1.0-qidi-fw-1.1.1`, below the
+> older `1.2.3` (the list is sorted by version number). On 1.1.1 pick
+> `1.0-qidi-fw-1.1.1` - 1.2.3 and earlier stop at `read_origin_data`.
+>
 > **On 1.1.1** the load cell's driver has no `read_origin_data()`, which every
 > earlier version needed, so runs stopped at once with
 > `flow_ramp: read_origin_data is not callable`. This version reads the cell
