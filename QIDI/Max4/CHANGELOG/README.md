@@ -37,3 +37,6 @@ existing one, and anything a later port to another model needs to know.
   load-cell scale before START; `COUNTS_PER_GF=` per run; stock firmware's
   `MOVE_TO_TRASH`; `qidi_step_queue` only raises; QIDI-firmware and Valve Oil
   installer builds.
+- [2026-12-08 — v1.4.1: the wizard's reasons](2026-12-08-v1.4.1.md) —
+  the where screen gives the chute-blob reason for the middle of the bed;
+  both scale screens call a custom counts/gf a last resort. Wording only.

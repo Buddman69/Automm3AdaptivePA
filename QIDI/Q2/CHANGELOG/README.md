@@ -45,3 +45,6 @@ using this machine's own measured values rather than copying the X-Max 4's.
   `read_origin_data()`; TEMP up to 370 °C; `QIDI_CALIBRATE` asks where (bed
   recommended) and both wizards ask for the load-cell scale; a 1.1.1
   installer build.
+- [2026-12-08 — v1.4.1: the wizard's reasons](2026-12-08-v1.4.1.md) —
+  the where screen gives the chute-blob reason for the middle of the bed;
+  both scale screens call a custom counts/gf a last resort. Wording only.

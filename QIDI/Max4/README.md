@@ -33,8 +33,8 @@ There are **two builds**. Pick the one for the firmware your printer runs:
 
 | Your Max 4 runs | Release | Download |
 |---|---|---|
-| QIDI's own firmware, `01.01.07.02` | `qidi-max4-v1.4.0-qidi-fw` | `QIDI-Max4-Calibration-Installer-QIDI-FW-01.01.07.02-v1.4.0.exe` |
-| [Valve Oil](https://github.com/thelegendtubaguy/Valve-Oil) `26.12.03.2` | `qidi-max4-v1.4.0-valve-oil` | `QIDI-Max4-Calibration-Installer-Valve-Oil-26.12.03.2-v1.4.0.exe` |
+| QIDI's own firmware, `01.01.07.02` | `qidi-max4-v1.4.1-qidi-fw` | `QIDI-Max4-Calibration-Installer-QIDI-FW-01.01.07.02-v1.4.1.exe` |
+| [Valve Oil](https://github.com/thelegendtubaguy/Valve-Oil) `26.12.03.2` | `qidi-max4-v1.4.1-valve-oil` | `QIDI-Max4-Calibration-Installer-Valve-Oil-26.12.03.2-v1.4.1.exe` |
 
 Both are on the
 [Releases](https://github.com/Buddman69/Automm3AdaptivePA/releases) page.

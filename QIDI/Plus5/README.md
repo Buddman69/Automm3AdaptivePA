@@ -60,8 +60,8 @@ your printer runs:
 
 | Your Plus 5 runs | Release | Download |
 |---|---|---|
-| QIDI's own firmware, `01.01.02.02` | `qidi-plus5-v1.4.0-qidi-fw` | `QIDI-Plus5-Calibration-Installer-QIDI-FW-01.01.02.02-v1.4.0.exe` |
-| [Valve Oil](https://github.com/thelegendtubaguy/Valve-Oil) `26.12.03.2` | `qidi-plus5-v1.4.0-valve-oil` | `QIDI-Plus5-Calibration-Installer-Valve-Oil-26.12.03.2-v1.4.0.exe` |
+| QIDI's own firmware, `01.01.02.02` | `qidi-plus5-v1.4.1-qidi-fw` | `QIDI-Plus5-Calibration-Installer-QIDI-FW-01.01.02.02-v1.4.1.exe` |
+| [Valve Oil](https://github.com/thelegendtubaguy/Valve-Oil) `26.12.03.2` | `qidi-plus5-v1.4.1-valve-oil` | `QIDI-Plus5-Calibration-Installer-Valve-Oil-26.12.03.2-v1.4.1.exe` |
 
 Both are on the
 [Releases](https://github.com/Buddman69/Automm3AdaptivePA/releases) page.

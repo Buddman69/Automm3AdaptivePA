@@ -28,12 +28,12 @@ another:
 
 | Model | Build | Release | Status |
 |---|---|---|---|
-| **[QIDI/Max4](QIDI/Max4/)** | QIDI firmware `01.01.07.02` | `qidi-max4-v1.4.0-qidi-fw` | Built and verified on an X-Max 4. |
-| | Valve Oil `26.12.03.2` | `qidi-max4-v1.4.0-valve-oil` | Built and verified on an X-Max 4. |
-| **[QIDI/Q2](QIDI/Q2/)** | QIDI firmware `01.01.03.04` | `qidi-q2-v1.4.0-qidi-fw` | Pre-release. **Untested by me** — I have no Q2. |
-| | QIDI firmware `1.1.1` | `qidi-q2-v1.0-qidi-fw-1.1.1` | Pre-release. **Untested by me.** |
-| **[QIDI/Plus5](QIDI/Plus5/)** | QIDI firmware `01.01.02.02` | `qidi-plus5-v1.4.0-qidi-fw` | Pre-release. **Completely untested** — I do not own a Plus 5; ported from its firmware data. |
-| | Valve Oil `26.12.03.2` | `qidi-plus5-v1.4.0-valve-oil` | Pre-release. **Completely untested.** |
+| **[QIDI/Max4](QIDI/Max4/)** | QIDI firmware `01.01.07.02` | `qidi-max4-v1.4.1-qidi-fw` | Built and verified on an X-Max 4. |
+| | Valve Oil `26.12.03.2` | `qidi-max4-v1.4.1-valve-oil` | Built and verified on an X-Max 4. |
+| **[QIDI/Q2](QIDI/Q2/)** | QIDI firmware `01.01.03.04` | `qidi-q2-v1.4.1-qidi-fw` | Pre-release. **Untested by me** — I have no Q2. |
+| | QIDI firmware `1.1.1` | `qidi-q2-v1.0.1-qidi-fw-1.1.1` | Pre-release. **Untested by me.** |
+| **[QIDI/Plus5](QIDI/Plus5/)** | QIDI firmware `01.01.02.02` | `qidi-plus5-v1.4.1-qidi-fw` | Pre-release. **Completely untested** — I do not own a Plus 5; ported from its firmware data. |
+| | Valve Oil `26.12.03.2` | `qidi-plus5-v1.4.1-valve-oil` | Pre-release. **Completely untested.** |
 
 Each release carries its own installer, built for that firmware. Within one
 model the calibration code is the same in every build; the build decides the
@@ -64,7 +64,7 @@ Every build, for every model, is published on the
 installers, release notes, and version history all in one place.
 
 From 1.4.0 each release is titled for the firmware it is built for, then our
-version - e.g. **Max 4 Valve Oil 26.12.03.2 v1.4.0**. Releases from before
+version - e.g. **Max 4 Valve Oil 26.12.03.2 v1.4.1**. Releases from before
 1.4.0 stay on that page for anyone on older firmware; their notes are also
 collected in [Old Releases](Old%20Releases/).
 
@@ -79,7 +79,7 @@ land on the other's printer. See `qidi_update.py` in either model folder for
 exactly how.
 
 Releases are tagged `qidi-<model>-vX.Y.Z-<build>` (e.g.
-`qidi-max4-v1.4.0-valve-oil`) — one GitHub Release per tag is what makes it
+`qidi-max4-v1.4.1-valve-oil`) — one GitHub Release per tag is what makes it
 show up in the picker. Two builds of one version contain the same code, so
 `QIDI_UPDATE` can install either; pick the one matching your firmware.
 

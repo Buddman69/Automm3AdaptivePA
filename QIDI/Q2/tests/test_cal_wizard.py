@@ -160,6 +160,10 @@ def main():
                 dlg['buttons'][0][0].startswith('On the bed')
                 and dlg['buttons'][0][2] == 'primary',
                 str(dlg['buttons']))
+    ok &= check("and says why: the chute's blob skews the reading",
+                any('blob' in t for t in dlg['text'])
+                and any('middle of the bed' in t for t in dlg['text']),
+                str(dlg['text']))
     dlg = parse(click(g, find(dlg, 'On the bed')))
     ok &= check("screen 2 starts from the temperature already set in the UI",
                 any('265' in t for t in dlg['text']), str(dlg['text']))
@@ -182,6 +186,9 @@ def main():
     dlg = parse(click(g, find(dlg, '5 points')))
     ok &= check("the scale is asked just before the review",
                 'Load-cell scale' in dlg['title'], str(dlg['title']))
+    ok &= check("and says changing it is a last resort",
+                any('last resort' in t for t in dlg['text']),
+                str(dlg['text']))
     ok &= check("and starts at the stock value this build ships with",
                 any('201.00 counts per gram-force' in t for t in dlg['text']),
                 str(dlg['text']))

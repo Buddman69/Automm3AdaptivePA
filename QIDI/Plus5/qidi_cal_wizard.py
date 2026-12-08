@@ -56,11 +56,13 @@
 #   QIDI_CALIBRATE LAYER=0.18 WIDTH=0.65  pre-seed, skip the geometry screens
 #   QIDI_CALIBRATE TEMP=265 BLOCKS=20     pre-seed anything else
 #   QIDI_CALIBRATE LOCATION=CHUTE         run over the purge chute
-#   QIDI_CALIBRATE COUNTS_PER_GF=178.8    your own measured load-cell scale
+#   QIDI_CALIBRATE COUNTS_PER_GF=178.8    your own load-cell scale (last resort)
 #
-#   WHERE IT RUNS. Over the bed by default (QIDI_AUTO_CALIBRATE_BED): purged
-#   plastic builds up in the chute during a run, and the nozzle ends up
-#   pressing into it. The chute (QIDI_AUTO_CALIBRATE) is still a choice.
+#   WHERE IT RUNS. The middle of the bed by default (QIDI_AUTO_CALIBRATE_BED).
+#   Over the chute a slight blob forms on the end of the nozzle and puts an
+#   error into the force reading, and the extrusion amounts can't be cut to
+#   stop it - the measurement needs them. The chute (QIDI_AUTO_CALIBRATE) is
+#   still a choice.
 #
 #   THE LOAD-CELL SCALE. Every force comes from counts / counts_per_gf, and
 #   the 1650 gf abort with it. The screen starts at the stock value this
@@ -229,8 +231,10 @@ class QidiCalWizard:
               "primary" if self.state.get('where') == 'chute' else "secondary")]
         return (self._title('where', "Where"),
                 ["Where to extrude while measuring.",
-                 "The bed is recommended: purged plastic builds up in the "
-                 "chute during a run and the nozzle ends up pressing into it.",
+                 "Use the middle of the bed (recommended). Over the chute a "
+                 "slight blob forms on the end of the nozzle and puts an "
+                 "error into the force reading; the extrusion amounts "
+                 "can't be reduced to stop it.",
                  "The bed is lowered first and nothing is printed on it."],
                 b, [self._cancel()])
 
@@ -252,8 +256,9 @@ class QidiCalWizard:
                       "_QIDI_CAL_STEP SET=scale VAL=%.2f" % cfg, "secondary"))
         return (self._title('scale', "Load-cell scale"),
                 ["%.2f counts per gram-force" % self.state['scale'],
-                 "Leave it at the stock value unless you have measured your "
-                 "own load cell against a scale.",
+                 "Leave this at the stock value and press Use this.",
+                 "Entering your own is a last resort: only if results are "
+                 "still implausible after everything else checks out.",
                  "Every force and the 1650 gf safety abort use this number."],
                 b,
                 [("Use this", "_QIDI_CAL_STEP DONE=scale", "primary"),

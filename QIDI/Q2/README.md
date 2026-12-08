@@ -31,14 +31,14 @@ experiments going:
 >
 > | Your Q2 runs | Release | Download |
 > |---|---|---|
-> | QIDI firmware `01.01.03.04` (or `01.01.02.04` and newer) | `qidi-q2-v1.4.0-qidi-fw` | `QIDI-Q2-Calibration-Installer-QIDI-FW-01.01.03.04-v1.4.0.exe` |
-> | QIDI firmware `1.1.1` | `qidi-q2-v1.0-qidi-fw-1.1.1` | `QIDI-Q2-Calibration-Installer-QIDI-FW-1.1.1-v1.0.exe` |
+> | QIDI firmware `01.01.03.04` (or `01.01.02.04` and newer) | `qidi-q2-v1.4.1-qidi-fw` | `QIDI-Q2-Calibration-Installer-QIDI-FW-01.01.03.04-v1.4.1.exe` |
+> | QIDI firmware `1.1.1` | `qidi-q2-v1.0.1-qidi-fw-1.1.1` | `QIDI-Q2-Calibration-Installer-QIDI-FW-1.1.1-v1.0.1.exe` |
 >
 > Both are **pre-releases, untested by me** — I do not have a Q2 to run them on.
 >
-> In `QIDI_UPDATE` the 1.1.1 build is listed as `1.0-qidi-fw-1.1.1`, below the
+> In `QIDI_UPDATE` the 1.1.1 build is listed as `1.0.1-qidi-fw-1.1.1`, below the
 > older `1.2.3` (the list is sorted by version number). On 1.1.1 pick
-> `1.0-qidi-fw-1.1.1` - 1.2.3 and earlier stop at `read_origin_data`.
+> `1.0.1-qidi-fw-1.1.1` - 1.2.3 and earlier stop at `read_origin_data`.
 >
 > **On 1.1.1** the load cell's driver has no `read_origin_data()`, which every
 > earlier version needed, so runs stopped at once with
@@ -252,9 +252,9 @@ personal and noncommercial use; commercial use requires a paid annual licence.
 ## Troubleshooting
 
 **Console shows `flow_ramp: read_origin_data is not callable`** — you are on
-firmware 1.1.1 with a version older than 1.4.0. 1.4.0 reads the load cell
-another way where that call is missing: install the `fw-1.1.1` build (table at
-the top). If it still appears on 1.4.0, the driver offers neither read path -
+firmware 1.1.1 with a version from before the 1.1.1 build. That build reads
+the load cell another way where that call is missing: install it (table at
+the top). If it still appears on that build, the driver offers neither read path -
 please send the console output.
 
 **Want to type numbers instead of clicking through the dialog** — Fluidd's

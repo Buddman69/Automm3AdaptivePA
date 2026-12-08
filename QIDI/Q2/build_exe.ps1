@@ -45,7 +45,7 @@ param(
 $Builds = @{
     'qidi' = @{
         Label    = 'Q2, QIDI firmware 01.01.03.04'
-        Suffix   = 'QIDI-FW-01.01.03.04-v1.4.0'
+        Suffix   = 'QIDI-FW-01.01.03.04-v1.4.1'
         Exclude  = @()
         User     = $null
         Password = $null
@@ -54,7 +54,7 @@ $Builds = @{
     }
     'fw-1.1.1' = @{
         Label    = 'Q2, QIDI firmware 1.1.1'
-        Suffix   = 'QIDI-FW-1.1.1-v1.0'
+        Suffix   = 'QIDI-FW-1.1.1-v1.0.1'
         Exclude  = @()
         User     = 'mks'
         Password = 'makerbase'

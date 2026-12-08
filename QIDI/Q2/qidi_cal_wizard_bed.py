@@ -242,8 +242,9 @@ class QidiCalWizardBed:
                       "secondary"))
         return ("Calibrate Bed 6/7  -  Load-cell scale",
                 ["%.2f counts per gram-force" % self.state['scale'],
-                 "Leave it at the stock value unless you have measured your "
-                 "own load cell against a scale.",
+                 "Leave this at the stock value and press Use this.",
+                 "Entering your own is a last resort: only if results are "
+                 "still implausible after everything else checks out.",
                  "Every force and the 1650 gf safety abort use this number."],
                 b,
                 [("Use this", "_QIDI_CAL_BED_STEP DONE=scale", "primary"),

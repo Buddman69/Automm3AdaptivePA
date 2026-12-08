@@ -41,7 +41,7 @@ param(
 $Builds = @{
     'qidi' = @{
         Label    = 'Plus 5, QIDI firmware 01.01.02.02'
-        Suffix   = 'QIDI-FW-01.01.02.02-v1.4.0'
+        Suffix   = 'QIDI-FW-01.01.02.02-v1.4.1'
         Exclude  = @("qidi_step_queue.py")
         User     = $null
         Password = $null
@@ -50,7 +50,7 @@ $Builds = @{
     }
     'valve-oil' = @{
         Label    = 'Plus 5, Valve Oil 26.12.03.2'
-        Suffix   = 'Valve-Oil-26.12.03.2-v1.4.0'
+        Suffix   = 'Valve-Oil-26.12.03.2-v1.4.1'
         Exclude  = @()
         User     = $null
         Password = $null
