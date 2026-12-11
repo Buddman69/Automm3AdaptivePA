@@ -367,7 +367,7 @@ class QidiAutoCalBed:
                      "purge chute - for filament that will not clear the "
                      "chute reliably. HEATS AND EXTRUDES. [DRY=1] [TEMP=275] "
                      "[BLOCKS=12] [AMP=0.5] [POINTS=5] [LAYER=] [WIDTH=] "
-                     "[SKIP_FLOW=0] [BED_Z=300] [BED_FEED=1200]")
+                     "[SKIP_FLOW=0] [QMAX=] [BED_Z=300] [BED_FEED=1200]")
 
     def cmd_AUTO(self, gcmd):
         return self._guard(gcmd, self._run, "auto_cal_bed")
@@ -380,6 +380,17 @@ class QidiAutoCalBed:
         leg = gcmd.get_float('LEG_MS', DEFAULT_LEG_MS, above=20., below=2000.)
         pts = gcmd.get_int('POINTS', DEFAULT_POINTS, minval=2, maxval=12)
         skip_flow = gcmd.get_int('SKIP_FLOW', 0)
+        # QMAX= gives the max flow outright (e.g. from a slicer flow test)
+        # and skips Stage 1. QIDI_PA_ENVELOPE checks it against max_flow.
+        given_qmax = gcmd.get_float('QMAX', None, above=0.)
+        if given_qmax is not None:
+            skip_flow = 1
+            env = self.printer.lookup_object('qidi_pa_envelope', None)
+            cap = getattr(env, 'max_flow', None)
+            if cap is not None and given_qmax > cap + 1e-9:
+                raise gcmd.error(
+                    "QMAX %.2f mm3/s is above max_flow %.2f, the hotend's "
+                    "rating in [qidi_pa_envelope]" % (given_qmax, cap))
         bed_z = gcmd.get_float('BED_Z', self.bed_down_z, above=0., below=1000.)
         bed_feed = gcmd.get_float('BED_FEED', self.bed_down_feed, above=0.)
         layer = gcmd.get_float('LAYER', None)
@@ -396,36 +407,52 @@ class QidiAutoCalBed:
             geom += " WIDTH=%.3f" % (width,)
 
         gcmd.respond_info(
-            "auto_cal_bed: full BED-CENTRE calibration at %.0f C - flow "
-            "search, then PA at %d flow points (%d blocks, dv %.0f%%), all "
-            "over the lowered bed. Wiping happens at the chute; the bed "
-            "stays down the whole time and is NOT raised back up at the end."
-            % (temp, pts, blocks, 100 * amp))
+            "auto_cal_bed: full BED-CENTRE calibration at %.0f C - %sPA at "
+            "%d flow points (%d blocks, dv %.0f%%), all over the lowered "
+            "bed. Wiping happens at the chute; the bed stays down the whole "
+            "time and is NOT raised back up at the end."
+            % (temp, "" if skip_flow else "flow search, then ", pts, blocks,
+               100 * amp))
         if cpg is not None:
             gcmd.respond_info("auto_cal_bed: load-cell scale %.2f counts/gf "
                               "for this run" % (cpg,))
-        if skip_flow:
+        if given_qmax is not None:
+            gcmd.respond_info("auto_cal_bed: QMAX - max flow %.2f mm3/s given, "
+                              "Stage 1 skipped" % (given_qmax,))
+        elif skip_flow:
             gcmd.respond_info("auto_cal_bed: SKIP_FLOW - reusing the last "
                               "QIDI_FLOW_BED_SEARCH result")
         if dry:
             gcmd.respond_info("auto_cal_bed: DRY - showing the plan only")
-            for step in ("1  QIDI_BED_PREPARE  (G28 - mandatory, always - "
-                         "capture bed centre, chute, bed down to Z%.0f)"
-                         % bed_z,
-                         "2  QIDI_FLOW_BED_SEARCH TEMP=%.0f COOLDOWN=0%s"
-                         % (temp, scale),
-                         "3  QIDI_FLOW_BED_WIPE",
-                         "4  QIDI_PA_ENVELOPE POINTS=%d AMP=%.2f%s  "
-                         "(unchanged, pure maths)" % (pts, amp, geom),
-                         "5  QIDI_PA_BED_MEASURE TEMP=%.0f BLOCKS=%d AMP=%.2f "
-                         "LEG_MS=%.0f%s" % (temp, blocks, amp, leg, scale),
-                         "6  QIDI_FLOW_BED_WIPE",
-                         "7  QIDI_PA_TABLE RUNS=1  (unchanged, pure maths)",
-                         "8  M104 S0",
-                         "9  TEMPERATURE_WAIT MAXIMUM=%.0f, QIDI_FLOW_BED_WIPE, "
-                         "air filtration off. Bed stays down."
-                         % self.cooldown_c):
-                gcmd.respond_info("   " + step)
+            if given_qmax is not None:
+                flow_steps = ("(Stage 1 skipped: QMAX=%.2f given)"
+                              % given_qmax,)
+                env_q = " QMAX=%.3f" % given_qmax
+            elif skip_flow:
+                flow_steps = ("(Stage 1 skipped: SKIP_FLOW - working max "
+                              "from the last QIDI_FLOW_BED_SEARCH)",)
+                env_q = ""
+            else:
+                flow_steps = ("QIDI_FLOW_BED_SEARCH TEMP=%.0f COOLDOWN=0%s"
+                              % (temp, scale),
+                              "QIDI_FLOW_BED_WIPE")
+                env_q = ""
+            steps = (("QIDI_BED_PREPARE  (G28 - mandatory, always - "
+                      "capture bed centre, chute, bed down to Z%.0f)"
+                      % bed_z,)
+                     + flow_steps
+                     + ("QIDI_PA_ENVELOPE%s POINTS=%d AMP=%.2f%s  "
+                        "(unchanged, pure maths)" % (env_q, pts, amp, geom),
+                        "QIDI_PA_BED_MEASURE TEMP=%.0f BLOCKS=%d AMP=%.2f "
+                        "LEG_MS=%.0f%s" % (temp, blocks, amp, leg, scale),
+                        "QIDI_FLOW_BED_WIPE",
+                        "QIDI_PA_TABLE RUNS=1  (unchanged, pure maths)",
+                        "M104 S0",
+                        "TEMPERATURE_WAIT MAXIMUM=%.0f, QIDI_FLOW_BED_WIPE, "
+                        "air filtration off. Bed stays down."
+                        % self.cooldown_c))
+            for n, step in enumerate(steps, 1):
+                gcmd.respond_info("   %d  %s" % (n, step))
             gcmd.respond_info("auto_cal_bed: DRY - nothing heated, nothing "
                               "moved.")
             return
@@ -454,8 +481,11 @@ class QidiAutoCalBed:
                 self._script("QIDI_FLOW_BED_SEARCH TEMP=%.0f COOLDOWN=0%s"
                              % (temp, scale))
                 self._script("QIDI_FLOW_BED_WIPE")
-            flow = self._read_json('flow_ramp.json', gcmd, stage)
-            qmax = flow.get('working_max')
+            if given_qmax is not None:
+                qmax = given_qmax
+            else:
+                flow = self._read_json('flow_ramp.json', gcmd, stage)
+                qmax = flow.get('working_max')
             if not qmax:
                 raise gcmd.error(
                     "auto_cal_bed: no working_max from the flow search - it "
