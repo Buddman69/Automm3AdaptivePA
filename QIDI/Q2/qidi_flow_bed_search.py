@@ -104,8 +104,9 @@ ABORT_GF = 1650.0
 # variance abort, and Stage 3's own abort) already uses self.counts_per_gf.
 # Built from COUNTS_PER_GF instead, a cell configured at 178 counts/gf
 # aborted at 1650 x 201 / 178 = ~1863 gf, 93% of the cell's 2000 gf rating.
-def _default_abort_counts(counts_per_gf):
-    return int(ABORT_GF * counts_per_gf)
+def _default_abort_counts(counts_per_gf, abort_gf=ABORT_GF):
+    # abort_gf is ABORT_GF unless the config sets abort_gf - see __init__.
+    return int(abort_gf * counts_per_gf)
 
 # Backstop against a logic error dumping filament, not a budget. The real
 # budget is enforced per-step via e_left. A legitimate 12-flow up+down sweep
@@ -373,6 +374,25 @@ class QidiFlowBedSearch:
         self.sensor_attr = config.get('sensor_attr', 'sensor_helper')
         self.counts_per_gf = config.getfloat('counts_per_gf', COUNTS_PER_GF,
                                              above=1.)
+        # ABORT_GF suits a cell rated for ~2000 gf. A hotend with its own,
+        # different cell (the strain gauge is part of the hotend) may need
+        # another limit; abort_gf sets it. Same unit as the console's gf.
+        self.abort_gf = config.getfloat('abort_gf', ABORT_GF, above=0.)
+        # The hotend's rated max flow. The search never commands more, and
+        # reaching it with nothing failed counts as the limit, since the
+        # rating is the ceiling (see _run_SEARCH).
+        self.max_flow = config.getfloat('max_flow', SEARCH_MAX_Q, above=1.,
+                                        maxval=SEARCH_MAX_Q)
+        # The two equilibrium tests, in gf so they mean the same on any cell.
+        # Both defaults were tuned on the stock cell; a cell or hotend with
+        # more force per mm3/s also has more noise and drift at the same
+        # flow, and can fail them without slipping. variance_gf is the
+        # within-step sd that counts as slip (VARIANCE_ABORT= still wins for
+        # one run); settled_slope_gf_s is the drift a settled step may have.
+        self.variance_gf = config.getfloat('variance_gf', DEFAULT_VARIANCE_GF,
+                                           minval=0.)
+        self.settled_slope_gf_s = config.getfloat(
+            'settled_slope_gf_s', SETTLED_SLOPE_GF_S, above=0.)
         out_dir = config.get('out_dir', '~/printer_data/qidi_pa')
         self.out_dir = os.path.expanduser(out_dir)
         # SAME file the chute version writes - required so the unmodified
@@ -539,14 +559,15 @@ class QidiFlowBedSearch:
         read = self._sensor(gcmd)
         steps = gcmd.get_int('STEPS', 8, minval=3, maxval=24)
         qmin = gcmd.get_float('QMIN', 2.0, above=0.)
-        qmax = gcmd.get_float('QMAX', 9.98, above=0.)
+        qmax = gcmd.get_float('QMAX', min(9.98, self.max_flow), above=0.,
+                              maxval=self.max_flow)
         temp = gcmd.get_float('TEMP', 275., minval=170., maxval=370.)
         step_time = gcmd.get_float('STEP_TIME', 3.5, minval=1., maxval=15.)
         hz = gcmd.get_float('HZ', 30., minval=5., maxval=77.)
-        var_abort = gcmd.get_float('VARIANCE_ABORT', DEFAULT_VARIANCE_GF,
+        var_abort = gcmd.get_float('VARIANCE_ABORT', self.variance_gf,
                                    minval=0.)
         abort_counts = gcmd.get_int(
-            'ABORT_COUNTS', _default_abort_counts(self.counts_per_gf),
+            'ABORT_COUNTS', _default_abort_counts(self.counts_per_gf, self.abort_gf),
             minval=1000)
         max_e = gcmd.get_float('MAX_E', DEFAULT_MAX_E_MM, above=0.)
         retract = gcmd.get_float('RETRACT', 2.0, minval=0., maxval=10.)
@@ -986,7 +1007,7 @@ class QidiFlowBedSearch:
                       if t >= t_now - SETTLE_WINDOW_S]
                 w2 = [(t, v) for t, v in samples
                       if t_now - 2 * SETTLE_WINDOW_S <= t < t_now - SETTLE_WINDOW_S]
-                lim = SETTLED_SLOPE_GF_S * self.counts_per_gf
+                lim = self.settled_slope_gf_s * self.counts_per_gf
                 if (len(w1) > 5 and abs(_slope(w1)) <= lim
                         and len(w2) > 5 and abs(_slope(w2)) <= lim):
                     settled = True
@@ -1018,6 +1039,9 @@ class QidiFlowBedSearch:
                 'temp_start': t_start_temp, 'temp_end': t_end_temp,
                 'temp_min': tmin, 'n_steady': len(steady),
                 'n_total': len(samples), 'abort': abort,
+                # Reactor time at the step's start: the clock the SFS edge
+                # recorder's eventtime uses, so edges can be matched to steps.
+                't0': start,
                 'trace': [[round(t, 4), round(v, 1)] for t, v in samples]}
 
     def _leg_prep(self, gcmd, read, toolhead, lab, prime, hz, tare,
@@ -1172,12 +1196,13 @@ class QidiFlowBedSearch:
         start = gcmd.get_float('START', SEARCH_START, above=0.)
         step = gcmd.get_float('STEP', SEARCH_COARSE_STEP, above=0.)
         fine = gcmd.get_float('FINE', SEARCH_FINE_STEP, above=0.)
-        maxq = gcmd.get_float('MAXQ', SEARCH_MAX_Q, above=1.)
+        maxq = gcmd.get_float('MAXQ', self.max_flow, above=1.,
+                              maxval=self.max_flow)
         hz = gcmd.get_float('HZ', 30., minval=5., maxval=77.)
-        var_abort = gcmd.get_float('VARIANCE_ABORT', DEFAULT_VARIANCE_GF,
+        var_abort = gcmd.get_float('VARIANCE_ABORT', self.variance_gf,
                                    minval=0.)
         abort_counts = gcmd.get_int(
-            'ABORT_COUNTS', _default_abort_counts(self.counts_per_gf),
+            'ABORT_COUNTS', _default_abort_counts(self.counts_per_gf, self.abort_gf),
             minval=1000)
         max_e = gcmd.get_float('MAX_E', DEFAULT_MAX_E_MM, above=0.)
         retract = gcmd.get_float('RETRACT', 2.0, minval=0., maxval=10.)
@@ -1197,6 +1222,12 @@ class QidiFlowBedSearch:
         while q <= maxq:
             coarse.append(q)
             q += step
+        # Only the configured rating counts as a limit; a smaller MAXQ given
+        # by hand still means "the limit is above the tested range".
+        capped = (self.max_flow < SEARCH_MAX_Q
+                  and maxq >= self.max_flow - 1e-9)
+        if capped and (not coarse or coarse[-1] < maxq - 1e-9):
+            coarse.append(maxq)    # test the ceiling itself
         gcmd.respond_info(
             "flow_bed_search: adaptive search - coarse %s ... (stride %.0f, cap "
             "%.0f), then bisect, then +%.0f"
@@ -1257,7 +1288,13 @@ class QidiFlowBedSearch:
                     continue
                 first_fail = c
                 break
-            if first_fail is None:
+            if first_fail is None and capped:
+                gcmd.respond_info(
+                    "flow_bed_search: nothing failed up to the %.1f mm3/s ceiling "
+                    "(max_flow, the hotend's rating) - taking it as the limit"
+                    % (maxq,))
+                limit = maxq
+            elif first_fail is None:
                 gcmd.respond_info(
                     "flow_bed_search: nothing failed up to %.0f mm3/s - the limit is "
                     "ABOVE the tested range. For a 0.6 nozzle that means the "
@@ -1350,6 +1387,9 @@ class QidiFlowBedSearch:
                                         state['used_mm'] * A_FIL * 1.09e-3))
         gcmd.respond_info("flow_bed_search: ===================================")
         ok = self._record({'mode': 'search', 'temp': temp, 'tare': tare,
+                           'counts_per_gf': self.counts_per_gf,
+                           'variance_gf': var_abort,
+                           'settled_slope_gf_s': self.settled_slope_gf_s,
                            'tare_end': tare_end, 'limit': limit,
                            'working_max': _working_max(limit),
                            'limit_raw': limit * WORKING_MARGIN if limit
@@ -1568,6 +1608,7 @@ class QidiFlowBedSearch:
 
         payload = {'temp': temp, 'step_time': step_time, 'hz': hz,
                    'counts_per_gf': self.counts_per_gf,
+                   'settled_slope_gf_s': self.settled_slope_gf_s,
                    'abort_counts': abort_counts, 'tare': tare,
                    'tare_end': tare_end, 'drift_rate_gf_min': drift_rate,
                    'ramp_len_s': ramp_len,

@@ -148,6 +148,9 @@ class QidiPAEnvelope:
         self.gcode = self.printer.lookup_object('gcode')
         self.layer_h = config.getfloat('layer_height', 0.20, above=0.)
         self.line_w = config.getfloat('line_width', 0.42, above=0.)
+        # The hotend's rated max flow: Stage 3 measures up to QMAX, so QMAX
+        # above it is refused. Unset, nothing changes.
+        self.max_flow = config.getfloat('max_flow', None, above=0.)
         self.fil_d = config.getfloat('filament_diameter', DEFAULT_FILAMENT_D,
                                      above=0.)
         out_dir = config.get('out_dir', '~/printer_data/qidi_pa')
@@ -223,6 +226,10 @@ class QidiPAEnvelope:
                     "envelope: no QMAX given and no working_max found in "
                     "flow_ramp.json - run QIDI_FLOW_SEARCH first, or pass "
                     "QMAX=<mm3/s>")
+        if self.max_flow is not None and qmax > self.max_flow + 1e-9:
+            raise gcmd.error(
+                "envelope: QMAX %.2f mm3/s is above max_flow %.2f, the "
+                "hotend's rating in [qidi_pa_envelope]" % (qmax, self.max_flow))
         h = gcmd.get_float('LAYER', self.layer_h, above=0.)
         w = gcmd.get_float('WIDTH', self.line_w, above=0.)
         d = gcmd.get_float('FILAMENT_D', self.fil_d, above=0.)
