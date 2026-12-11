@@ -411,6 +411,8 @@ class QidiPAMeasure:
         # 26% above the breaking point. Fixed 2026-09-17.
         self.counts_per_gf = config.getfloat('counts_per_gf', COUNTS_PER_GF,
                                              above=1.)
+        # See qidi_flow_ramp: a hotend's own cell may need another limit.
+        self.abort_gf = config.getfloat('abort_gf', ABORT_GF, above=0.)
         out_dir = config.get('out_dir', '~/printer_data/qidi_pa')
         self.out_dir = os.path.expanduser(out_dir)
         self.report_path = os.path.join(self.out_dir, 'pa_table.json')
@@ -492,7 +494,7 @@ class QidiPAMeasure:
         """Poll the raw path until print time passes until_pt, aborting on
         force. Returns (samples, torn, rejected)."""
         rows, torn, rej = [], 0, 0
-        abort_counts = ABORT_GF * self.counts_per_gf
+        abort_counts = self.abort_gf * self.counts_per_gf
         last_good = tare
         while True:
             pt, v, rtt = self._sample(raw, oid, mcu)
@@ -512,7 +514,7 @@ class QidiPAMeasure:
             if abs(rel) > abort_counts:
                 raise gcmd.error("pa: FORCE ABORT %.0f gf exceeds %.0f gf"
                                  % (abs(rel) / self.counts_per_gf,
-                                    ABORT_GF))
+                                    self.abort_gf))
             rows.append((pt, rel))
         return rows, torn, rej
 
