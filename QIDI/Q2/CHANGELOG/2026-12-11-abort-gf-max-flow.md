@@ -41,7 +41,8 @@ them runs exactly as before.
   given max flow (e.g. from a slicer flow test) and skips Stage 1. Checked
   against `[qidi_pa_envelope]`'s `max_flow` before anything heats or moves.
   `DRY=1` now leaves out Stage 1 with `QMAX=` or `SKIP_FLOW=1`, where it used
-  to list it regardless.
+  to list it regardless, and numbers the plan's steps without gaps. The
+  opening line says "flow search, then PA" only when Stage 1 will run.
 - `variance_gf` (default 35) and `settled_slope_gf_s` (default 6) in
   `[qidi_flow_ramp]` and `[qidi_flow_bed_search]`: Stage 1's "variance" and
   "no equilibrium" limits. `VARIANCE_ABORT=` still overrides the first for
@@ -53,13 +54,14 @@ them runs exactly as before.
 - `qidi_calibration_q2.cfg` documents all of them, commented out at their
   defaults.
 
-`tests/test_abort_gf_max_flow.py` (new, 51 checks):
+`tests/test_abort_gf_max_flow.py` (new, 59 checks):
 - the defaults are unchanged;
 - each abort follows `abort_gf`;
 - the search stops at `max_flow` and takes it as the limit;
 - `QMAX` above `max_flow` is refused by the envelope and both orchestrators,
   before anything runs;
-- `DRY=1` shows the plan that will really run;
+- `DRY=1` shows the plan that will really run, numbered without gaps, and
+  the opening line mentions the flow search only when it runs;
 - noise and drift that fail at 35 / 6 pass when the limits are raised, and
   `VARIANCE_ABORT=` still wins.
 

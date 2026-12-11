@@ -333,10 +333,11 @@ class QidiAutoCal:
             geom += " WIDTH=%.3f" % (width,)
 
         gcmd.respond_info(
-            "auto_cal: full calibration at %.0f C - flow search, then PA at %d "
-            "flow points (%d blocks, dv %.0f%%), wiping between and again at "
-            "%.0f C on the way down."
-            % (temp, pts, blocks, 100 * amp, self.cooldown_c))
+            "auto_cal: full calibration at %.0f C - %sPA at %d flow points "
+            "(%d blocks, dv %.0f%%), wiping between and again at %.0f C on "
+            "the way down."
+            % (temp, "" if skip_flow else "flow search, then ", pts, blocks,
+               100 * amp, self.cooldown_c))
         if cpg is not None:
             gcmd.respond_info("auto_cal: load-cell scale %.2f counts/gf "
                               "for this run" % (cpg,))
@@ -349,32 +350,32 @@ class QidiAutoCal:
         if dry:
             gcmd.respond_info("auto_cal: DRY - showing the plan only")
             if given_qmax is not None:
-                flow_steps = ("1  (Stage 1 skipped: QMAX=%.2f given)"
+                flow_steps = ("(Stage 1 skipped: QMAX=%.2f given)"
                               % given_qmax,)
                 env_q = " QMAX=%.3f" % given_qmax
             elif skip_flow:
-                flow_steps = ("1  (Stage 1 skipped: SKIP_FLOW - working max "
+                flow_steps = ("(Stage 1 skipped: SKIP_FLOW - working max "
                               "from the last QIDI_FLOW_SEARCH)",)
                 env_q = ""
             else:
-                flow_steps = ("1  QIDI_FLOW_SEARCH TEMP=%.0f COOLDOWN=0%s  "
+                flow_steps = ("QIDI_FLOW_SEARCH TEMP=%.0f COOLDOWN=0%s  "
                               "(stays hot for Stage 3)" % (temp, scale),
-                              "2  QIDI_FLOW_WIPE")
+                              "QIDI_FLOW_WIPE")
                 env_q = ""
-            steps = (("0  G28  (skipped if already homed; HOME=1 forces "
+            steps = (("G28  (skipped if already homed; HOME=1 forces "
                       "it, HOME=0 skips it)",)
                      + flow_steps
-                     + ("3  QIDI_PA_ENVELOPE%s POINTS=%d AMP=%.2f%s"
+                     + ("QIDI_PA_ENVELOPE%s POINTS=%d AMP=%.2f%s"
                         % (env_q, pts, amp, geom),
-                        "4  QIDI_PA_MEASURE TEMP=%.0f BLOCKS=%d AMP=%.2f "
+                        "QIDI_PA_MEASURE TEMP=%.0f BLOCKS=%d AMP=%.2f "
                         "LEG_MS=%.0f%s" % (temp, blocks, amp, leg, scale),
-                        "5  QIDI_FLOW_WIPE",
-                        "6  QIDI_PA_TABLE RUNS=1",
-                        "7  M104 S0",
-                        "8  TEMPERATURE_WAIT MAXIMUM=%.0f, QIDI_FLOW_WIPE, "
+                        "QIDI_FLOW_WIPE",
+                        "QIDI_PA_TABLE RUNS=1",
+                        "M104 S0",
+                        "TEMPERATURE_WAIT MAXIMUM=%.0f, QIDI_FLOW_WIPE, "
                         "air filtration off" % self.cooldown_c))
-            for step in steps:
-                gcmd.respond_info("   " + step)
+            for n, step in enumerate(steps, 0):
+                gcmd.respond_info("   %d  %s" % (n, step))
             gcmd.respond_info("auto_cal: DRY - nothing heated, nothing moved.")
             return
 

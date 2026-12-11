@@ -312,6 +312,13 @@ def main():
                     not any(search + ' TEMP' in l for l in plan)
                     and any('QIDI_PA_ENVELOPE QMAX=23.000' in l for l in plan),
                     "\n".join(plan))
+        nums = [int(l.split()[0]) for l in plan]
+        ok &= check("%s DRY QMAX=23: steps numbered without gaps" % cmd,
+                    nums == list(range(nums[0], nums[0] + len(nums))),
+                    str(nums))
+        head = [l for l in out if 'full ' in l and 'calibration at' in l]
+        ok &= check("%s QMAX=23: headline doesn't promise a flow search" % cmd,
+                    head and 'flow search' not in head[-1], str(head))
         out = g.run(cmd, DRY=1, SKIP_FLOW=1, TEMP=250)
         plan = [l for l in out if l.startswith('   ')]
         ok &= check("%s DRY SKIP_FLOW=1: plan has no %s" % (cmd, search),
@@ -322,6 +329,13 @@ def main():
         ok &= check("%s DRY: plan still runs %s by default" % (cmd, search),
                     any(search + ' TEMP=250' in l for l in plan),
                     "\n".join(plan))
+        nums = [int(l.split()[0]) for l in plan]
+        ok &= check("%s DRY: default steps numbered without gaps" % cmd,
+                    nums == list(range(nums[0], nums[0] + len(nums))),
+                    str(nums))
+        head = [l for l in out if 'full ' in l and 'calibration at' in l]
+        ok &= check("%s: default headline names the flow search" % cmd,
+                    head and 'flow search, then PA' in head[-1], str(head))
 
     print("\n== variance_gf / settled_slope_gf_s ==")
     for M in (FR, FB):

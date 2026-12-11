@@ -407,11 +407,12 @@ class QidiAutoCalBed:
             geom += " WIDTH=%.3f" % (width,)
 
         gcmd.respond_info(
-            "auto_cal_bed: full BED-CENTRE calibration at %.0f C - flow "
-            "search, then PA at %d flow points (%d blocks, dv %.0f%%), all "
-            "over the lowered bed. Wiping happens at the chute; the bed "
-            "stays down the whole time and is NOT raised back up at the end."
-            % (temp, pts, blocks, 100 * amp))
+            "auto_cal_bed: full BED-CENTRE calibration at %.0f C - %sPA at "
+            "%d flow points (%d blocks, dv %.0f%%), all over the lowered "
+            "bed. Wiping happens at the chute; the bed stays down the whole "
+            "time and is NOT raised back up at the end."
+            % (temp, "" if skip_flow else "flow search, then ", pts, blocks,
+               100 * amp))
         if cpg is not None:
             gcmd.respond_info("auto_cal_bed: load-cell scale %.2f counts/gf "
                               "for this run" % (cpg,))
@@ -424,34 +425,34 @@ class QidiAutoCalBed:
         if dry:
             gcmd.respond_info("auto_cal_bed: DRY - showing the plan only")
             if given_qmax is not None:
-                flow_steps = ("2  (Stage 1 skipped: QMAX=%.2f given)"
+                flow_steps = ("(Stage 1 skipped: QMAX=%.2f given)"
                               % given_qmax,)
                 env_q = " QMAX=%.3f" % given_qmax
             elif skip_flow:
-                flow_steps = ("2  (Stage 1 skipped: SKIP_FLOW - working max "
+                flow_steps = ("(Stage 1 skipped: SKIP_FLOW - working max "
                               "from the last QIDI_FLOW_BED_SEARCH)",)
                 env_q = ""
             else:
-                flow_steps = ("2  QIDI_FLOW_BED_SEARCH TEMP=%.0f COOLDOWN=0%s"
+                flow_steps = ("QIDI_FLOW_BED_SEARCH TEMP=%.0f COOLDOWN=0%s"
                               % (temp, scale),
-                              "3  QIDI_FLOW_BED_WIPE")
+                              "QIDI_FLOW_BED_WIPE")
                 env_q = ""
-            steps = (("1  QIDI_BED_PREPARE  (G28 - mandatory, always - "
+            steps = (("QIDI_BED_PREPARE  (G28 - mandatory, always - "
                       "capture bed centre, chute, bed down to Z%.0f)"
                       % bed_z,)
                      + flow_steps
-                     + ("4  QIDI_PA_ENVELOPE%s POINTS=%d AMP=%.2f%s  "
+                     + ("QIDI_PA_ENVELOPE%s POINTS=%d AMP=%.2f%s  "
                         "(unchanged, pure maths)" % (env_q, pts, amp, geom),
-                        "5  QIDI_PA_BED_MEASURE TEMP=%.0f BLOCKS=%d AMP=%.2f "
+                        "QIDI_PA_BED_MEASURE TEMP=%.0f BLOCKS=%d AMP=%.2f "
                         "LEG_MS=%.0f%s" % (temp, blocks, amp, leg, scale),
-                        "6  QIDI_FLOW_BED_WIPE",
-                        "7  QIDI_PA_TABLE RUNS=1  (unchanged, pure maths)",
-                        "8  M104 S0",
-                        "9  TEMPERATURE_WAIT MAXIMUM=%.0f, QIDI_FLOW_BED_WIPE, "
+                        "QIDI_FLOW_BED_WIPE",
+                        "QIDI_PA_TABLE RUNS=1  (unchanged, pure maths)",
+                        "M104 S0",
+                        "TEMPERATURE_WAIT MAXIMUM=%.0f, QIDI_FLOW_BED_WIPE, "
                         "air filtration off. Bed stays down."
                         % self.cooldown_c))
-            for step in steps:
-                gcmd.respond_info("   " + step)
+            for n, step in enumerate(steps, 1):
+                gcmd.respond_info("   %d  %s" % (n, step))
             gcmd.respond_info("auto_cal_bed: DRY - nothing heated, nothing "
                               "moved.")
             return
